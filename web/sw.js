@@ -1,5 +1,5 @@
-// Service Worker cho PWA Đạo Dịch Huyền Cơ Pháp - v3.0 (Anti-Cache Realtime)
-const CACHE_NAME = 'dao-dich-cache-v3';
+// Service Worker cho PWA Đạo Dịch Huyền Cơ Pháp - v4.0 (Anti-Cache Realtime)
+const CACHE_NAME = 'dao-dich-cache-v4';
 
 self.addEventListener('install', event => {
   self.skipWaiting();

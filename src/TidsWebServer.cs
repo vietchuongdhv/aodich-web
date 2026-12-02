@@ -347,26 +347,28 @@ namespace TidsTheory
             int tuThu3 = top4Lo[2];
             int tuThu4 = top4Lo[3];
 
-            // Cấu trúc Đề theo Thang 65% (TIDS 65% Decimation Pyramid) - Tất cả đều sắp xếp tăng dần
-            int e1 = deEnergies[0].State;
-            var e2 = deEnergies.Take(2).Select(x => x.State).OrderBy(x => x).ToList();
-            var e4 = deEnergies.Take(4).Select(x => x.State).OrderBy(x => x).ToList();
-            var e65 = Program.SelectFactorNeutralDeSet(deEnergies, 65).OrderBy(x => x).ToList();
-            var sub42 = deEnergies.Where(e => e65.Contains(e.State)).ToList();
-            var e42 = Program.SelectFactorNeutralDeSet(sub42, 42).OrderBy(x => x).ToList();
-            var sub27 = deEnergies.Where(e => e42.Contains(e.State)).ToList();
+            // Cấu trúc Đề theo Thang 65% (TIDS 65% Decimation Pyramid) & Tích hợp Z5 Quotient Engine (E42 ⊂ E65)
+            var bsmEnergies = Program.ComputeBsmBasketPotentials2D(localRecs, marginal1D, regime);
+            var z5Pred = Program.ComputeZ5Predictions(localRecs, deEnergies, bsmEnergies, regime);
+            int e1 = bsmEnergies[0].State;
+            var e2 = bsmEnergies.Take(2).Select(x => x.State).OrderBy(x => x).ToList();
+            var e4 = bsmEnergies.Take(4).Select(x => x.State).OrderBy(x => x).ToList();
+            var e65 = z5Pred.Dan65_Coupled.OrderBy(x => x).ToList();
+            var e42 = z5Pred.Dan42_Block.OrderBy(x => x).ToList();
+            var e65Rim = e65.Where(x => !e42.Contains(x)).OrderBy(x => x).ToList();
+            var sub27 = bsmEnergies.Where(e => e42.Contains(e.State)).ToList();
             var e27 = Program.SelectFactorNeutralDeSet(sub27, 27).OrderBy(x => x).ToList();
-            var sub18 = deEnergies.Where(e => e27.Contains(e.State)).ToList();
+            var sub18 = bsmEnergies.Where(e => e27.Contains(e.State)).ToList();
             var e18 = Program.SelectFactorNeutralDeSet(sub18, 18).OrderBy(x => x).ToList();
-            var bsmCoiling = Program.ExtractBsmCoilingCluster(deEnergies, regime, 10).OrderBy(x => x).ToList();
+            var bsmCoiling = Program.ExtractBsmCoilingCluster(bsmEnergies, regime, 10).OrderBy(x => x).ToList();
 
             // Tương thích ngược cho các phiên bản cũ
             var e50 = e42;
             var e25 = e27;
             var e9 = e18.Take(9).OrderBy(x => x).ToList();
 
-            // 3D Cascade đồng bộ
-            var cascade3D = Program.ComputeDan3DCascade(localRecs, e65, deEnergies);
+            // 3D Cascade đồng bộ (Dual-Mode 5 Pha + CRT Z5∩Z3)
+            var cascade3D = Program.ComputeDan3DCascade(localRecs, e65, deEnergies, regime, z5Pred);
             string bt3D = cascade3D.BachThu3D;
             var dan3D_12 = cascade3D.Dan12.OrderBy(x => x).ToList();
             var dan3D_27 = cascade3D.Dan27.OrderBy(x => x).ToList();
@@ -405,7 +407,7 @@ namespace TidsTheory
             long c42 = 6000 * budgetMult;
             long c65 = (isCoilingOrChaos || isPeak) ? (3000 * budgetMult) : (1000 * budgetMult);
             long costE42 = 42 * c42; // 42 * 6k = 252k
-            long costE65 = 23 * c65; // Peak/Coil: 23 * 3k = 69k | Conv: 23 * 1k = 23k
+            long costE65 = e65Rim.Count * c65; // Peak/Coil: 23 * 3k = 69k | Conv: 23 * 1k = 23k
             long c27 = 0;
             long costE27 = 0;
             long costDeTotal = costE42 + costE65; // Peak/Coil: 321k | Conv: 275k
@@ -447,13 +449,13 @@ namespace TidsTheory
 
             string xien4 = string.Join("-", tuThuLoList.Select(x => x.ToString("D2")));
 
-            // 4 CÀNG (4D): Quantum TIDS (5 Quy luật 2 Cột Tổng + 7 Thế Năng + Lưới Lọc Đại Số Mod 2, 3, 5 - Sắp xếp tăng dần)
+            // 4 CÀNG (4D): Quantum TIDS (Regime-Adaptive 5 Pha + CRT Z5∩Z3 + Lưới Đại Số Mod 2, 3, 5 - Sắp xếp tăng dần)
             string bt4D;
             List<string> dan4D_4;
             List<string> dan4D_16;
             List<string> dan4D_36;
             List<string> dan4D_81;
-            Program.Compute4D_QuantumOptimal(localRecs, out bt4D, out dan4D_4, out dan4D_16, out dan4D_36, out dan4D_81);
+            Program.Compute4D_QuantumOptimal(localRecs, out bt4D, out dan4D_4, out dan4D_16, out dan4D_36, out dan4D_81, regime, z5Pred, deEnergies);
             dan4D_4 = dan4D_4.OrderBy(x => x).ToList();
             dan4D_16 = dan4D_16.OrderBy(x => x).ToList();
             dan4D_36 = dan4D_36.OrderBy(x => x).ToList();
@@ -487,7 +489,7 @@ namespace TidsTheory
             addRow(7, "Trục 3: Thiên Thời (Đột biến)", "Bộ 1 Xiên 3 Tam Thủ", 1, string.Join(", ", xien3List.Select(x => "(" + x + ")")), "VNĐ/vé", 0, 0, "Xiên 3 Tam Thủ (Vốn = 0 đ)");
             addRow(8, "Trục 2: Nhân Hòa (Hộ thân)", "Tứ Thủ Lô Dự Phòng (4s)", 4, string.Join(", ", tuThuLoList.Select(x => x.ToString("D2"))), "Điểm/số", 0, 0, "Mở rộng số lót thứ 2 (Vốn = 0 đ)");
             addRow(9, "Trục 2: Nhân Hòa (Hộ thân)", "Dàn Chân Kiềng (E42)", 42, string.Join(", ", e42.Select(x => x.ToString("D2"))), "VNĐ/số", c42, costE42, string.Format("Lõi 42 số thang 65% ({0:N0} đ/số)", c42));
-            addRow(10, "Trục 2: Nhân Hòa (Hộ thân)", "Huyền Thiên Giáp (E65)", 65, string.Join(", ", e65.Select(x => x.ToString("D2"))), "VNĐ/số", c65, costE65, string.Format("Vỏ bọc 23 số biên E65 ({0:N0} đ/số)", c65));
+            addRow(10, "Trục 2: Nhân Hòa (Hộ thân)", "Huyền Thiên Giáp (E65)", 65, string.Join(", ", e65.Select(x => x.ToString("D2"))), "VNĐ/số", c65, costE65, string.Format("Vỏ bọc {0} số biên [{1}] ({2:N0} đ/số)", e65Rim.Count, string.Join(", ", e65Rim.Select(x => x.ToString("D2"))), c65));
             addRow(11, "Trục 2: Nhân Hòa (Hộ thân)", string.Format("Quy Nguyên Trận [{0}]", regime.CompressedFactor), bsmCoiling.Count, string.Join(", ", bsmCoiling.Select(x => x.ToString("D2"))), "VNĐ/số", 0, 0, "Dự phòng săn điểm nổ vĩ mô (Vốn = 0 đ)");
             addRow(12, "Trục 2: Nhân Hòa (Hộ thân)", "Dàn Tấn Công (E27)", 27, string.Join(", ", e27.Select(x => x.ToString("D2"))), "VNĐ/số", c27, costE27, (costE27 > 0 ? string.Format("Cược thêm 12 số đột phá ({0:N0} đ/số)", c27) : "Dự phòng (Vốn = 0 đ)"));
             addRow(13, "Trục 2: Nhân Hòa (Hộ thân)", "Dàn Gối Đầu (E18)", 18, string.Join(", ", e18.Select(x => x.ToString("D2"))), "VNĐ/số", 0, 0, "Đã cắt bỏ theo nguyên tắc tinh gọn (Vốn = 0 đ)");
@@ -508,7 +510,9 @@ namespace TidsTheory
             copyZaloSb.AppendLine(string.Format("--- ĐẠO DỊCH HUYỀN CƠ PHÁP (VỐN {0:N0} Đ) ---", budget));
             copyZaloSb.AppendLine(string.Format("🟢 Thiên Cơ Độ: {0:F1}% | Khí: {1}", qci.Score, regime.RegimeName));
             copyZaloSb.AppendLine(string.Format("1. Tam Thủ Lô (Nguyên điểm): {0:D2} ({1}đ), {2:D2} ({3}đ) | Lót {4:D2} ({5}đ)", btLo, stPts1, stLo, stPts2, tuThu3, lotPts));
-            copyZaloSb.AppendLine(string.Format("2. Đề 2D (Trần E65): Lõi E42 x {0:N0}k (Ăn 594k - Tự LÃI +94k), Vỏ 23s x {1:N0}k (Ăn 297k)", c42 / 1000, c65 / 1000));
+            copyZaloSb.AppendLine(string.Format("2. Đề 2D (Trần E65):"));
+            copyZaloSb.AppendLine(string.Format("   • Lõi E42 x {0:N0}k (Ăn {1:N0}k): {2}", c42 / 1000, (c42 * 99) / 1000, string.Join(", ", e42.Select(x => x.ToString("D2")))));
+            copyZaloSb.AppendLine(string.Format("   • Vỏ E65 ({0}s biên) x {1:N0}k (Ăn {2:N0}k): {3}", e65Rim.Count, c65 / 1000, (c65 * 99) / 1000, string.Join(", ", e65Rim.Select(x => x.ToString("D2")))));
             copyZaloSb.AppendLine(string.Format("3. Trụ Cột Đòn Bẩy:"));
             copyZaloSb.AppendLine(string.Format("   • {0}s 3D x 1k (Ăn 1:960, Thu 960k)", cost27_3D / 1000));
             if (cost81_4D > 0)
@@ -547,6 +551,7 @@ namespace TidsTheory
             sb.AppendFormat("\"e27\": [{0}],", string.Join(",", e27));
             sb.AppendFormat("\"e42\": [{0}],", string.Join(",", e42));
             sb.AppendFormat("\"e65\": [{0}],", string.Join(",", e65));
+            sb.AppendFormat("\"e65Rim\": [{0}],", string.Join(",", e65Rim));
             sb.AppendFormat("\"bsmCoiling\": [{0}],", string.Join(",", bsmCoiling));
 
             // Tương thích ngược
@@ -674,42 +679,22 @@ namespace TidsTheory
                 bool hitE4 = e4.Contains(actual.De);
                 bool hitE1 = (e1 == actual.De);
 
-                // 3D
-                int[] ganD3 = new int[10];
-                for (int d = 0; d < 10; d++)
-                {
-                    for (int i = k - 1; i >= 0; i--)
-                    {
-                        if (past[i].Digits5[2] == d) break;
-                        ganD3[d]++;
-                    }
-                }
-                int[] f30D3 = new int[10];
-                for (int i = Math.Max(0, k - 30); i < k; i++) f30D3[past[i].Digits5[2]]++;
-                var d3List = new List<Tuple<int, double>>();
-                for (int d = 0; d < 10; d++)
-                {
-                    double rTerm = (ganD3[d] >= 8 && ganD3[d] <= 20) ? -1.5 : (ganD3[d] == 0 ? 1.5 : 0.0);
-                    double kTerm = -0.3 * (f30D3[d] - 3.0);
-                    d3List.Add(new Tuple<int, double>(d, rTerm + kTerm));
-                }
-                var topD3 = d3List.OrderBy(x => x.Item2).Take(3).Select(x => x.Item1).ToArray();
-                string bt3D = topD3[0].ToString() + e1.ToString("D2");
-                var dan3D_12 = Program.ComputeDan3D_12_Recursive(past, past[k - 1].DayOfWeek, bt3D, e4);
+                var bsmHist = Program.ComputeBsmBasketPotentials2D(past, marginal1D, regime);
+                var z5Hist = Program.ComputeZ5Predictions(past, deEnergies, bsmHist, regime);
 
-                var dan3D_27 = new List<string>();
-                foreach (int h in topD3)
-                    foreach (int t in e9)
-                        dan3D_27.Add(h.ToString() + t.ToString("D2"));
+                // 3D Dual-Mode 5 Pha + CRT Z5∩Z3
+                string bt3D;
+                List<string> dan3D_4, dan3D_12, dan3D_27, dan3D_36;
+                Program.Compute3D_QuantumOptimal(past, out bt3D, out dan3D_4, out dan3D_12, out dan3D_27, out dan3D_36, regime, z5Hist, deEnergies);
 
                 string actual3D = (actual.Gdb != null && actual.Gdb.Length >= 3) ? actual.Gdb.Substring(actual.Gdb.Length - 3) : "";
                 bool hit3D = !string.IsNullOrEmpty(actual3D) && dan3D_12.Contains(actual3D);
                 bool hit3D_27 = !string.IsNullOrEmpty(actual3D) && dan3D_27.Contains(actual3D);
 
-                // 4D Quantum Optimal
+                // 4D Quantum Optimal (Regime-Adaptive 5 Pha + CRT Z5∩Z3)
                 string bt4D;
                 List<string> dan4D_4, dan4D_16, dan4D_36, dan4D_81;
-                Program.Compute4D_QuantumOptimal(past, out bt4D, out dan4D_4, out dan4D_16, out dan4D_36, out dan4D_81);
+                Program.Compute4D_QuantumOptimal(past, out bt4D, out dan4D_4, out dan4D_16, out dan4D_36, out dan4D_81, regime, z5Hist, deEnergies);
 
                 string actual4D = (actual.Gdb != null && actual.Gdb.Length >= 4) ? actual.Gdb.Substring(actual.Gdb.Length - 4) : "";
                 bool hit4D_4  = !string.IsNullOrEmpty(actual4D) && dan4D_4.Contains(actual4D);

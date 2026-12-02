@@ -99,7 +99,7 @@
 
   <!-- NAVIGATION TABS -->
   <nav class="max-w-md mx-auto w-full px-3 pt-2.5 pb-1">
-    <div class="grid grid-cols-4 bg-daoDark-800 p-1 rounded-xl border border-gray-800 text-[11px] font-medium text-center">
+    <div class="grid grid-cols-4 bg-daoDark-800 p-1 rounded-xl border border-gray-800 text-[11px] font-medium text-center gap-1">
       <button onclick="switchTab('tab-predict')" id="btn-tab-predict" class="py-2 rounded-lg transition-all font-bold bg-daoGold-600 text-white shadow-sm">
         🔮 Dự Báo
       </button>
@@ -255,37 +255,45 @@
             </div>
           </div>
 
-          <!-- Card Vỏ E65 & Dàn Tấn Công E27 -->
-          <div class="grid grid-cols-2 gap-2">
-            <div class="bg-daoDark-850 p-2.5 rounded-xl border border-gray-800 flex flex-col justify-between">
-              <div>
-                <div class="flex items-center justify-between mb-0.5">
-                  <span class="text-[9px] text-cyan-400 font-bold uppercase">Vỏ Bảo Hiểm (E65)</span>
-                  <span class="text-[9px] text-cyan-300 font-semibold" id="e65CostDisplay">23s x 1k (23k)</span>
-                </div>
-                <div class="text-[9px] text-gray-400 leading-tight mb-1.5">
-                  23 số biên bao bọc toàn diện, tổng đúng 65 số.
-                </div>
+          <!-- Card Vỏ E65 (Hiển thị đầy đủ 23 số biên bổ sung) -->
+          <div class="bg-daoDark-850 p-2.5 rounded-xl border border-cyan-500/30">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-bold text-cyan-400 uppercase">🛡️ Vỏ Bảo Hiểm E65 (23 số biên: E65 \ E42)</span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="copyDeE65Rim()" class="text-[9px] bg-cyan-950 hover:bg-cyan-900 border border-cyan-700 hover:border-cyan-400 px-1.5 py-0.5 rounded text-cyan-200 hover:text-white transition-all flex items-center gap-0.5 active:scale-95 font-bold" title="Copy 23 số biên bổ sung ngoài E42">📋 Copy 23s biên</button>
+                <span class="text-[10px] font-bold text-cyan-300" id="e65CostDisplay">23s x 1k (23k)</span>
               </div>
-              <button onclick="copyDeE65()" class="w-full py-1 rounded bg-daoDark-900 hover:bg-daoDark-800 border border-gray-700 hover:border-cyan-500 text-cyan-300 text-[9px] font-bold flex items-center justify-center gap-1 active:scale-95 transition-all" title="Copy toàn bộ 65 số E65">
-                <span>📋</span><span>Copy Trọn Bộ E65 (65 số)</span>
-              </button>
             </div>
+            <div class="text-[10px] text-cyan-100/90 leading-snug font-mono" id="e65RimDisplay">
+              --
+            </div>
+            <div id="e65FullWrap" class="hidden mt-1.5 pt-1.5 border-t border-gray-800/80">
+              <div class="text-[9px] text-gray-400 uppercase font-bold mb-0.5">Trọn bộ Huyền Thiên Giáp (Đủ 65 số = E42 + 23s biên):</div>
+              <div class="text-[10px] text-gray-300 leading-snug font-mono" id="e65FullDisplay">--</div>
+            </div>
+            <div class="mt-1.5 text-[9px] text-cyan-400 flex items-center justify-between pt-1 border-t border-gray-800/60">
+              <span id="e65WinText">Gồm 23 số biên không trùng E42, phủ trọn 65 số bảo hiểm</span>
+              <div class="flex items-center gap-2 shrink-0 ml-2">
+                <button onclick="copyDeE65()" class="underline text-cyan-300 hover:text-white font-bold" title="Copy đủ 65 số E65">Copy 65s</button>
+                <button onclick="toggleExpandE65()" id="btnToggleE65" class="underline text-daoGold-400 font-bold">Xem đủ 65s</button>
+              </div>
+            </div>
+          </div>
 
-            <div class="bg-daoDark-850 p-2.5 rounded-xl border border-gray-800 flex flex-col justify-between">
-              <div>
-                <div class="flex items-center justify-between mb-0.5">
-                  <span class="text-[9px] text-amber-400 font-bold uppercase">Tấn Công (E27)</span>
-                  <span class="text-[9px] text-amber-300 font-semibold" id="e27CostDisplay">+1k (12k)</span>
-                </div>
-                <div class="text-[9px] text-gray-400 leading-tight mb-1.5">
-                  12 số đột phá cược thêm khi thị trường PEAK.
-                </div>
+          <!-- Card Tấn Công E27 -->
+          <div class="bg-daoDark-850 p-2.5 rounded-xl border border-gray-800 flex items-center justify-between">
+            <div class="flex-1 mr-2">
+              <div class="flex items-center justify-between mb-0.5">
+                <span class="text-[9px] text-amber-400 font-bold uppercase">Tấn Công (E27 - 12 số đột phá khi PEAK)</span>
+                <span class="text-[9px] text-amber-300 font-semibold" id="e27CostDisplay">Tắt (0 đ)</span>
               </div>
-              <button onclick="copyDeE27()" class="w-full py-1 rounded bg-daoDark-900 hover:bg-daoDark-800 border border-gray-700 hover:border-amber-500 text-amber-300 text-[9px] font-bold flex items-center justify-center gap-1 active:scale-95 transition-all" title="Copy dàn E27">
-                <span>📋</span><span>Copy Dàn E27 (27 số)</span>
-              </button>
+              <div class="text-[9px] text-gray-400 leading-tight">
+                Rút gọn từ lõi E42 xuống 27 số trọng tâm.
+              </div>
             </div>
+            <button onclick="copyDeE27()" class="py-1 px-2 rounded bg-daoDark-900 hover:bg-daoDark-800 border border-gray-700 hover:border-amber-500 text-amber-300 text-[9px] font-bold flex items-center justify-center gap-1 active:scale-95 transition-all shrink-0" title="Copy dàn E27">
+              <span>📋</span><span>Copy 27s</span>
+            </button>
           </div>
 
           <!-- Quy Nguyên Trận BSM -->
@@ -322,7 +330,7 @@
         <div class="bg-daoDark-850 p-2.5 rounded-xl border border-gray-800 mb-2">
           <div class="flex items-center justify-between mb-1">
             <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold text-daoGold-300 uppercase">🎯 Dàn 27 Số 3D (Phương Pháp 2 Cột Tổng)</span>
+              <span class="text-[10px] font-bold text-daoGold-300 uppercase">🎯 Dàn 27 Số 3D (CRT Z5∩Z3 + Phân Pha)</span>
               <span class="text-[9px] bg-daoGold-600/20 text-daoGold-300 px-1 rounded font-bold">Ăn 1:960</span>
             </div>
             <div class="flex items-center gap-1.5">
@@ -343,7 +351,7 @@
         <div class="bg-daoDark-850 p-2.5 rounded-xl border border-gray-800 mb-2">
           <div class="flex items-center justify-between mb-1">
             <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold text-cyan-300 uppercase">💎 Dàn 81 Số 4D (Quantum Potts C)</span>
+              <span class="text-[10px] font-bold text-cyan-300 uppercase">💎 Dàn 81 Số 4D (Regime-Adaptive Z5∩Z3)</span>
               <span class="text-[9px] bg-cyan-950 text-cyan-300 px-1 rounded font-bold">Ăn 1:8.880</span>
             </div>
             <div class="flex items-center gap-1.5">
@@ -962,8 +970,19 @@
         const elE42Win = document.getElementById('e42WinText');
         if (elE42Win) elE42Win.innerText = `Đề về E42: Thu ngay ${(c42Val * 99).toLocaleString('vi-VN')} đ (Bù phần lớn vốn ngày)`;
 
+        const e65 = data.e65 || [];
+        const e42Set = new Set(e42 || []);
+        const e65Rim = (data.e65Rim && data.e65Rim.length > 0) ? data.e65Rim : e65.filter(x => !e42Set.has(x));
+        const c65Val = data.c65 || 1000;
+
+        const elE65Rim = document.getElementById('e65RimDisplay');
+        if (elE65Rim) elE65Rim.innerText = e65Rim.slice().sort((a,b)=>a-b).map(pad2).join(', ');
+        const elE65Full = document.getElementById('e65FullDisplay');
+        if (elE65Full) elE65Full.innerText = e65.slice().sort((a,b)=>a-b).map(pad2).join(', ');
         const elE65Cost = document.getElementById('e65CostDisplay');
-        if (elE65Cost) elE65Cost.innerText = `23s x ${(data.c65 || 1000).toLocaleString('vi-VN')} đ (${costE65.toLocaleString('vi-VN')} đ)`;
+        if (elE65Cost) elE65Cost.innerText = `${e65Rim.length}s x ${c65Val.toLocaleString('vi-VN')} đ (${costE65.toLocaleString('vi-VN')} đ)`;
+        const elE65Win = document.getElementById('e65WinText');
+        if (elE65Win) elE65Win.innerText = `Đề về ${e65Rim.length}s biên: Thu ${(c65Val * 99).toLocaleString('vi-VN')} đ | Tổng 65s không trùng`;
         
         const elE27Cost = document.getElementById('e27CostDisplay');
         if (elE27Cost) elE27Cost.innerText = costE27 > 0 ? `+${(data.c27 || 1000).toLocaleString('vi-VN')} đ (${costE27.toLocaleString('vi-VN')} đ)` : 'Tắt (0 đ)';
@@ -1072,7 +1091,7 @@
           elScen5Sub.innerText = `SIÊU LỢI NHUẬN +${(diff5/1000000).toFixed(2)} Tr`;
         }
 
-        // Render Bảng Toàn Bộ 22 Hạng Mục Dự Báo (Chuẩn lệnh Sheet)
+        // Render Bảng Toàn Bộ 24 Hạng Mục Dự Báo (Chuẩn lệnh Sheet)
         const sheetBody = document.getElementById('sheetTableBody');
         if (sheetBody && data.sheetItems && data.sheetItems.length > 0) {
           sheetBody.innerHTML = '';
@@ -1397,6 +1416,15 @@
       copySingleNumbers(escape(text));
     }
 
+    function copyDeE65Rim() {
+      if (!predictData) return;
+      const e65 = predictData.e65 || [];
+      const e42Set = new Set(predictData.e42 || predictData.e50 || []);
+      const e65Rim = (predictData.e65Rim && predictData.e65Rim.length > 0) ? predictData.e65Rim : e65.filter(x => !e42Set.has(x));
+      const text = e65Rim.slice().sort((a,b)=>a-b).map(pad2).join(', ');
+      copySingleNumbers(escape(text));
+    }
+
     function copyDeE27() {
       if (!predictData) return;
       const e27 = predictData.e27 || predictData.e25 || [];
@@ -1604,6 +1632,15 @@
     function toggleExpandDe() {
       const el = document.getElementById('e42Display') || document.getElementById('e50Display');
       if (el) el.classList.toggle('line-clamp-2');
+    }
+
+    function toggleExpandE65() {
+      const wrap = document.getElementById('e65FullWrap');
+      const btn = document.getElementById('btnToggleE65');
+      if (wrap) {
+        const isHidden = wrap.classList.toggle('hidden');
+        if (btn) btn.innerText = isHidden ? 'Xem đủ 65s' : 'Thu gọn';
+      }
     }
 
     function pad2(num) {
