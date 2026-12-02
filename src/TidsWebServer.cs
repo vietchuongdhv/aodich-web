@@ -189,22 +189,40 @@ namespace TidsTheory
                     string bStr = req.QueryString["budget"];
                     if (!string.IsNullOrEmpty(bStr))
                     {
-                        bStr = bStr.ToLower().Replace("k", "000").Replace("m", "000000").Replace("tr", "000000").Trim();
-                        long b;
-                        if (long.TryParse(bStr, out b))
+                        string rawB = bStr.Trim().ToLowerInvariant().Replace(",", "");
+                        if (rawB.EndsWith("tr") || rawB.EndsWith("m"))
                         {
-                            if (b < 1000 && b > 0) b *= 1000;
-                            budget = b;
+                            int sLen = rawB.EndsWith("tr") ? 2 : 1;
+                            double mVal;
+                            if (double.TryParse(rawB.Substring(0, rawB.Length - sLen), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out mVal))
+                                budget = (long)Math.Round(mVal * 1000000.0);
+                        }
+                        else if (rawB.EndsWith("k"))
+                        {
+                            double kVal;
+                            if (double.TryParse(rawB.Substring(0, rawB.Length - 1).Replace(".", ""), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out kVal))
+                                budget = (long)Math.Round(kVal * 1000.0);
+                        }
+                        else
+                        {
+                            long b;
+                            if (long.TryParse(rawB.Replace(".", ""), out b))
+                            {
+                                if (b < 1000 && b > 0) b *= 1000;
+                                budget = b;
+                            }
                         }
                     }
-                    HandleApiPredict(res, budget);
+                    string mode = Program.NormalizeAllocMode(req.QueryString["mode"]);
+                    HandleApiPredict(res, budget, mode);
                 }
                 else if (path == "/api/history")
                 {
                     int days = 15;
                     string dStr = req.QueryString["days"];
                     if (!string.IsNullOrEmpty(dStr)) int.TryParse(dStr, out days);
-                    HandleApiHistory(res, days);
+                    string hMode = Program.NormalizeAllocMode(req.QueryString["mode"]);
+                    HandleApiHistory(res, days, hMode);
                 }
                 else if (path == "/api/parse-result" && req.HttpMethod == "POST")
                 {
@@ -323,7 +341,7 @@ namespace TidsTheory
             res.Close();
         }
 
-        private static void HandleApiPredict(HttpListenerResponse res, long budget)
+        private static void HandleApiPredict(HttpListenerResponse res, long budget, string mode = "classic")
         {
             List<LotteryRecord> localRecs;
             lock (dataLock)
@@ -373,46 +391,37 @@ namespace TidsTheory
             var dan3D_12 = cascade3D.Dan12.OrderBy(x => x).ToList();
             var dan3D_27 = cascade3D.Dan27.OrderBy(x => x).ToList();
 
-            // 1. TRỤ CỘT ĐÒN BẨY HÀNG NGÀY: 3D & 4D (CHIẾN LƯỢC ZERO-LOSS CHỐNG CHẢY MÁU VỐN)
-            int budgetMult = (int)Math.Max(1, Math.Round((double)budget / 500000.0));
-            bool isCoilingOrChaos = (regime.Regime == MarketRegimeType.Coiling || regime.Regime == MarketRegimeType.Chaos);
-            bool isPeak = (regime.Regime == MarketRegimeType.Peak);
+            // PHÂN BỔ VỐN ĐỒNG BỘ TỪ ENGINE (Cân Bằng Tam Tài hoặc Khiên Hòa 100% + Săn 3D/4D | Lô 27k→96k, Đề 1k→96k)
+            var plan = Program.ComputePortfolioAllocation(budget, mode, regime.Regime, e65Rim.Count);
+            budget = plan.Budget;
+            mode = plan.Mode;
 
-            // Ở Thái Hòa và Phục Khí: Tạm tắt 4D, dồn vốn bảo vệ Đề Lõi 6k + Vỏ 3k để chặn triệt để chuỗi ngày âm
-            // Ở Ký Tế: Giữ 4D 45 số để săn jackpot 8.88M
-            long cost27_3D = (isCoilingOrChaos || isPeak) ? (14 * 1000 * budgetMult) : (15 * 1000 * budgetMult);
-            long cost81_4D = (isCoilingOrChaos || isPeak) ? 0 : (45 * 1000 * budgetMult);
-            long costDonBay = cost27_3D + cost81_4D;
+            long cost27_3D = plan.Cost27_3D;
+            long cost81_4D = plan.Cost81_4D;
+            long costDonBay = plan.CostDonBay;
 
-            // 2. CẮT BỎ HOÀN TOÀN CÁC DÀN TIÊU HAO VỐN: XIÊN, E1, E4
             long costXien = 0;
             long costE1 = 0;
             long costE4 = 0;
             long costE18 = 0;
 
-            // 3. TAM THỦ LÔ (100% SỐ NGUYÊN ĐIỂM - CHUẨN 6 ĐIỂM = 165K)
-            long costPerPoint = 27500;
-            int stPts1 = 2 * budgetMult; // Bạch Thủ Lô: 2 điểm nguyên
-            int stPts2 = 2 * budgetMult; // Song Thủ Lô: 2 điểm nguyên
-            int lotPts = 2 * budgetMult; // Lô Lót Tam Thủ: 2 điểm nguyên
-
+            int stPts1 = plan.StPts1;
+            int stPts2 = plan.StPts2;
+            int lotPts = plan.LotPts;
             int stPts = Math.Max(stPts1, stPts2);
-            long costStLo = (stPts1 + stPts2) * costPerPoint;
-            long costLotLo = lotPts * costPerPoint;
-            long costLotto = costStLo + costLotLo; // 6đ * 27.5k = 165k (Điểm nguyên 100%)
+            long costStLo = plan.CostStLo;
+            long costLotLo = plan.CostLotLo;
+            long costLotto = plan.CostLotto;
 
-            // 4. ĐỀ 2D (KHÓA CỨNG TRẦN E65 - ĐỀ LÕI E42 x 6K BẢO TOÀN VỐN 100% & CỦNG CỐ VỎ E65 x 3K)
-            // Lõi E42 đánh 6k: Khi ăn E42 -> 6k x 99 = 594k > 500k -> 100% LÃI ÍT NHẤT +94k, KHÔNG BAO GIỜ BỊ ÂM!
-            // Vỏ E65 (23 số): Ở Peak & Coiling đánh 3k -> ăn 297k bù 60% vốn; Ở Convergent đánh 1k -> ăn 99k
-            long c42 = 6000 * budgetMult;
-            long c65 = (isCoilingOrChaos || isPeak) ? (3000 * budgetMult) : (1000 * budgetMult);
-            long costE42 = 42 * c42; // 42 * 6k = 252k
-            long costE65 = e65Rim.Count * c65; // Peak/Coil: 23 * 3k = 69k | Conv: 23 * 1k = 23k
-            long c27 = 0;
-            long costE27 = 0;
-            long costDeTotal = costE42 + costE65; // Peak/Coil: 321k | Conv: 275k
+            long c42 = plan.C42;
+            long c65 = plan.C65;
+            long costE42 = plan.CostE42;
+            long costE65 = plan.CostE65;
+            long c27 = plan.C27;
+            long costE27 = plan.CostE27;
+            long costDeTotal = plan.CostDe;
 
-            // Gán tương thích cho các client cũ (E50, E25, E9)
+            // Gán tương thích cho các client cũ
             long c50 = c42;
             long costE50 = costE42;
             long c25 = c27;
@@ -423,14 +432,13 @@ namespace TidsTheory
             long c4 = 0;
             long c1 = 0;
 
-            // 5. DÀN BỔ SUNG 3D/4D: 0
-            long cost3D_12 = 0;
-            long cost4D_small = 0;
-            long c3D_base = 0;
-            long c3D_bt = 0;
-            long cost3D = cost27_3D;
+            long cost3D_12 = plan.Cost3D_12;
+            long cost4D_small = plan.Cost4D_small;
+            long c3D_base = plan.Unit3D_12;
+            long c3D_bt = plan.Unit3D_12;
+            long cost3D = cost27_3D + cost3D_12;
 
-            long actualTotal = costLotto + costDeTotal + costDonBay;
+            long actualTotal = plan.TotalAllocated;
 
             var tamThuLoList = new List<int> { btLo, stLo, tuThu3 }.OrderBy(x => x).ToList();
             var tuThuLoList = new List<int> { btLo, stLo, tuThu3, tuThu4 }.OrderBy(x => x).ToList();
@@ -480,9 +488,9 @@ namespace TidsTheory
                 sheetRows.Add(rowSb.ToString());
             };
 
-            addRow(1, "Trục 1: Địa Lợi (+EV)", "Song Thủ Lô (STL)", 2, string.Join(", ", new List<int> { btLo, stLo }.OrderBy(x => x).Select(x => x.ToString("D2"))), "Điểm/số", stPts1, costStLo, string.Format("Động cơ +EV: Con 1 ({0}đ), Con 2 ({1}đ)", stPts1, stPts2));
+            addRow(1, "Trục 1: Địa Lợi (+EV)", "Song Thủ Lô (STL)", 2, string.Join(", ", new List<int> { btLo, stLo }.OrderBy(x => x).Select(x => x.ToString("D2"))), "Điểm/số", stPts1, costStLo, (costStLo > 0 ? string.Format("Động cơ +EV: Con 1 ({0}đ), Con 2 ({1}đ) | 27k→96k", stPts1, stPts2) : "Tắt để dồn vốn Khiên Hòa 100% + Săn 3D/4D"));
             addRow(2, "Trục 1: Địa Lợi (+EV)", "Bạch Thủ Lô (BTL)", 1, btLo.ToString("D2"), "Điểm/số", 0, 0, "Đã nằm trong cặp Song Thủ Lô (Vốn = 0 đ)");
-            addRow(3, "Trục 2: Nhân Hòa (Hộ thân)", "Lô Lót Tam Thủ", 1, tuThu3.ToString("D2"), "Điểm/số", lotPts, costLotLo, string.Format("Lót bảo hiểm danh mục ({0} điểm)", lotPts));
+            addRow(3, "Trục 2: Nhân Hòa (Hộ thân)", "Lô Lót Tam Thủ", 1, tuThu3.ToString("D2"), "Điểm/số", lotPts, costLotLo, (costLotLo > 0 ? string.Format("Lót bảo hiểm danh mục ({0} điểm)", lotPts) : "Tắt để dồn vốn Khiên Hòa 100% (Vốn = 0 đ)"));
             addRow(4, "Trục 2: Nhân Hòa (Hộ thân)", "Trọn Bộ Tam Thủ Lô", 3, string.Join(", ", tamThuLoList.Select(x => x.ToString("D2"))), "Điểm/số", 0, 0, "Hệ 3 số bảo vệ (Đã phân bổ ở STL + Lót)");
             addRow(5, "Trục 1: Địa Lợi (+EV)", "Cặp Xiên 2 Song Thủ", 1, string.Format("({0}-{1})", Math.Min(btLo, stLo).ToString("D2"), Math.Max(btLo, stLo).ToString("D2")), "VNĐ/vé", 0, 0, "Đã cắt bỏ để dồn vốn cho 3D/4D (Vốn = 0 đ)");
             addRow(6, "Trục 1: Địa Lợi (+EV)", "Bộ 3 Cặp Xiên 2 Tam Thủ", 3, string.Join(", ", xien2List.Select(x => "(" + x + ")")), "VNĐ/vé", 0, 0, "Xiên quay dự phòng (Vốn = 0 đ)");
@@ -496,35 +504,44 @@ namespace TidsTheory
             addRow(14, "Trục 2: Nhân Hòa (Hộ thân)", "Tứ Tượng Hội Tụ (E4)", 4, string.Join(", ", e4.Select(x => x.ToString("D2"))), "VNĐ/số", 0, 0, "Đã cắt bỏ theo nguyên tắc tinh gọn (Vốn = 0 đ)");
             addRow(15, "Trục 2: Nhân Hòa (Hộ thân)", "Thái Cực Nhất Điểm (E1)", 1, e1.ToString("D2"), "VNĐ/số", 0, 0, "Đã cắt bỏ theo nguyên tắc tinh gọn (Vốn = 0 đ)");
             addRow(16, "Trục 2: Nhân Hòa (Hộ thân)", "Lưỡng Nghi Đồng Quy (E2)", 2, string.Join(", ", e2.Select(x => x.ToString("D2"))), "VNĐ/số", 0, 0, "Đã nằm trong Tứ thủ E4 (Vốn = 0 đ)");
-            addRow(17, "Trục 3: Thiên Thời (Đột biến)", "Dàn 3 Càng Tinh Tuyển 12 số (3D)", 12, string.Join(", ", dan3D_12), "VNĐ/vé", c3D_base, cost3D_12, (cost3D_12 > 0 ? "Bổ sung tấn công theo thời khí Peak/Convergent" : "Tắt dàn nhỏ ở Coiling/Chaos (Vốn = 0 đ)"));
+            addRow(17, "Trục 3: Thiên Thời (Đột biến)", "Dàn 3 Càng Tinh Tuyển 12 số (3D)", 12, string.Join(", ", dan3D_12), "VNĐ/vé", plan.Unit3D_12, cost3D_12, (cost3D_12 > 0 ? string.Format("Bổ sung săn 3D tinh tuyển ({0:N0} đ/vé)", plan.Unit3D_12) : "Tắt/Dự phòng (Vốn = 0 đ)"));
             addRow(18, "Trục 3: Thiên Thời (Đột biến)", "Bạch Thủ 3 Càng (3D)", 1, bt3D, "VNĐ/vé", 0, 0, "Đã gộp vốn vào Dàn 27 số (Vốn = 0 đ)");
-            addRow(19, "Trục 3: Thiên Thời (Đột biến)", "Dàn 3 Càng Tinh Tuyển (3D)", (int)(cost27_3D / 1000), string.Join(", ", dan3D_27.Take((int)(cost27_3D / 1000))), "VNĐ/vé", 1000, cost27_3D, string.Format("Trụ cột đòn bẩy ăn 1:960 ({0:N0} đ/ngày)", cost27_3D));
-            addRow(20, "Trục 3: Thiên Thời (Đột biến)", "Bạch Thủ 4 Càng (4D)", 1, bt4D, "VNĐ/vé", 0, 0, "Dự phòng siêu đòn bẩy (Vốn = 0 đ)");
-            addRow(21, "Trục 3: Thiên Thời (Đột biến)", "Tứ Thủ 4 Càng (4D)", 4, string.Join(", ", dan4D_4), "VNĐ/vé", 0, 0, "Dự phòng siêu đòn bẩy (Vốn = 0 đ)");
-            addRow(22, "Trục 3: Thiên Thời (Đột biến)", "Dàn 4 Càng Tinh Tuyển 16 số (4D)", 16, string.Join(", ", dan4D_16), "VNĐ/vé", 0, 0, "Dự phòng (Vốn = 0 đ)");
-            addRow(23, "Trục 3: Thiên Thời (Đột biến)", "Dàn 4 Càng Tối Ưu ROI 36 số (4D)", 36, string.Join(", ", dan4D_36), "VNĐ/vé", 0, 0, "Dự phòng (Vốn = 0 đ)");
-            addRow(24, "Trục 3: Thiên Thời (Đột biến)", (cost81_4D > 0 ? string.Format("Dàn 4 Càng Tinh Tuyển ({0}s 4D)", cost81_4D / 1000) : "Dàn 4 Càng (4D)"), (int)(cost81_4D > 0 ? (cost81_4D / 1000) : 0), (cost81_4D > 0 ? string.Join(", ", dan4D_81.Take((int)(cost81_4D / 1000))) : "—"), "VNĐ/vé", (cost81_4D > 0 ? 1000 : 0), cost81_4D, (cost81_4D > 0 ? string.Format("Trụ cột siêu đòn bẩy ăn 1:8,880 ({0}k/ngày)", cost81_4D / 1000) : "Tạm khóa ở Thái Hòa / Phục Khí để dồn vốn vào Đề Lõi 6k + Vỏ 3k (Vốn = 0 đ)"));
+            addRow(19, "Trục 3: Thiên Thời (Đột biến)", "Dàn 3 Càng Phổ 27 số (3D)", 27, string.Join(", ", dan3D_27), "VNĐ/vé", plan.Unit3D_27, cost27_3D, (cost27_3D > 0 ? string.Format("Trụ cột đòn bẩy 3D ăn 1:960 ({0:N0} đ/vé)", plan.Unit3D_27) : "Không đủ dư vốn cho 27s 3D (Vốn = 0 đ)"));
+            addRow(20, "Trục 3: Thiên Thời (Đột biến)", "Bạch Thủ 4 Càng (4D)", 1, bt4D, "VNĐ/vé", 0, 0, "Dự phòng siêu đòn bẩy ăn 1:8,880 (Vốn = 0 đ)");
+            addRow(21, "Trục 3: Thiên Thời (Đột biến)", "Tứ Thủ 4 Càng (4D)", 4, string.Join(", ", dan4D_4), "VNĐ/vé", plan.Unit4D_4, plan.Cost4D_4, (plan.Cost4D_4 > 0 ? string.Format("4D Tứ Thủ tinh hoa ({0:N0} đ/vé)", plan.Unit4D_4) : "Dự phòng siêu đòn bẩy (Vốn = 0 đ)"));
+            addRow(22, "Trục 3: Thiên Thời (Đột biến)", "Dàn 4 Càng Tinh Tuyển 16 số (4D)", 16, string.Join(", ", dan4D_16), "VNĐ/vé", plan.Unit4D_16, plan.Cost4D_16, (plan.Cost4D_16 > 0 ? string.Format("4D Trọng tâm 16s ({0:N0} đ/vé)", plan.Unit4D_16) : "Dự phòng (Vốn = 0 đ)"));
+            addRow(23, "Trục 3: Thiên Thời (Đột biến)", "Dàn 4 Càng Tối Ưu ROI 36 số (4D)", 36, string.Join(", ", dan4D_36), "VNĐ/vé", plan.Unit4D_36, plan.Cost4D_36, (plan.Cost4D_36 > 0 ? string.Format("4D Cân bằng 36s ({0:N0} đ/vé)", plan.Unit4D_36) : "Dự phòng (Vốn = 0 đ)"));
+            addRow(24, "Trục 3: Thiên Thời (Đột biến)", "Dàn 4 Càng Mở Rộng 81 số (4D)", 81, string.Join(", ", dan4D_81), "VNĐ/vé", plan.Unit4D_81, cost81_4D, (cost81_4D > 0 ? string.Format("Trụ cột siêu đòn bẩy 4D ăn 1:8,880 ({0:N0} đ/vé)", plan.Unit4D_81) : "Tắt 81s 4D ở pha Chaos / vốn nhỏ (Vốn = 0 đ)"));
 
             // Xây dựng chuỗi Copy Zalo / Tin nhắn (Tất cả dàn đều sắp xếp tăng dần)
             var copyZaloSb = new StringBuilder();
-            copyZaloSb.AppendLine(string.Format("--- ĐẠO DỊCH HUYỀN CƠ PHÁP (VỐN {0:N0} Đ) ---", budget));
-            copyZaloSb.AppendLine(string.Format("🟢 Thiên Cơ Độ: {0:F1}% | Khí: {1}", qci.Score, regime.RegimeName));
-            copyZaloSb.AppendLine(string.Format("1. Tam Thủ Lô (Nguyên điểm): {0:D2} ({1}đ), {2:D2} ({3}đ) | Lót {4:D2} ({5}đ)", btLo, stPts1, stLo, stPts2, tuThu3, lotPts));
-            copyZaloSb.AppendLine(string.Format("2. Đề 2D (Trần E65):"));
-            copyZaloSb.AppendLine(string.Format("   • Lõi E42 x {0:N0}k (Ăn {1:N0}k): {2}", c42 / 1000, (c42 * 99) / 1000, string.Join(", ", e42.Select(x => x.ToString("D2")))));
-            copyZaloSb.AppendLine(string.Format("   • Vỏ E65 ({0}s biên) x {1:N0}k (Ăn {2:N0}k): {3}", e65Rim.Count, c65 / 1000, (c65 * 99) / 1000, string.Join(", ", e65Rim.Select(x => x.ToString("D2")))));
-            copyZaloSb.AppendLine(string.Format("3. Trụ Cột Đòn Bẩy:"));
-            copyZaloSb.AppendLine(string.Format("   • {0}s 3D x 1k (Ăn 1:960, Thu 960k)", cost27_3D / 1000));
-            if (cost81_4D > 0)
-                copyZaloSb.AppendLine(string.Format("   • {0}s 4D x 1k (Ăn 1:8.880, Thu 8.88 triệu)", cost81_4D / 1000));
+            copyZaloSb.AppendLine(string.Format("--- ĐẠO DỊCH HUYỀN CƠ PHÁP | {0} (VỐN {1:N0} Đ) ---", plan.ModeLabel.ToUpper(), budget));
+            copyZaloSb.AppendLine(string.Format("🟢 Thiên Cơ Độ: {0:F1}% | Khí: {1} | Thực chi: {2:N0} đ", qci.Score, regime.RegimeName, actualTotal));
+            if (costLotto > 0)
+                copyZaloSb.AppendLine(string.Format("1. Tam Thủ Lô (27k→96k): {0:D2} ({1}đ), {2:D2} ({3}đ) | Lót {4:D2} ({5}đ)", btLo, stPts1, stLo, stPts2, tuThu3, lotPts));
             else
-                copyZaloSb.AppendLine("   • 4D: [Tạm khóa ở Thái Hòa & Phục Khí để dồn vốn bảo vệ Đề Lõi 6k + Vỏ 3k]");
-            copyZaloSb.AppendLine("[Bảo toàn vốn: 100% số nguyên điểm | Bỏ Xiên, E1, E4 | Đề Lõi 6k chống âm]");
+                copyZaloSb.AppendLine("1. Tam Thủ Lô: [Tắt để dồn 100% Khiên Hòa E65 + Săn 3D/4D]");
+            copyZaloSb.AppendLine("2. Đề 2D (Trần E65 | 1k→96k):");
+            copyZaloSb.AppendLine(string.Format("   • Lõi E42 x {0:N0}k (Ăn {1:N0}k): {2}", c42 / 1000, (c42 * 96) / 1000, string.Join(", ", e42.Select(x => x.ToString("D2")))));
+            copyZaloSb.AppendLine(string.Format("   • Vỏ E65 ({0}s biên) x {1:N0}k (Ăn {2:N0}k): {3}", e65Rim.Count, c65 / 1000, (c65 * 96) / 1000, string.Join(", ", e65Rim.Select(x => x.ToString("D2")))));
+            if (costE27 > 0)
+                copyZaloSb.AppendLine(string.Format("   • Tấn Công E27 (12s đột phá) +{0:N0}k: {1}", c27 / 1000, string.Join(", ", e27.Select(x => x.ToString("D2")))));
+            copyZaloSb.AppendLine("3. Đòn Bẩy Săn 3D & 4D:");
+            if (cost27_3D > 0) copyZaloSb.AppendLine(string.Format("   • 27s 3D x {0:N0}k (Ăn {1:N0}k)", plan.Unit3D_27 / 1000, (plan.Unit3D_27 / 1000) * 960));
+            if (cost3D_12 > 0) copyZaloSb.AppendLine(string.Format("   • 12s 3D Tinh Tuyển x {0:N0}k", plan.Unit3D_12 / 1000));
+            if (cost81_4D > 0) copyZaloSb.AppendLine(string.Format("   • 81s 4D x {0:N0}k (Ăn {1:N0}k)", plan.Unit4D_81 / 1000, (plan.Unit4D_81 / 1000) * 8880));
+            if (plan.Cost4D_36 > 0) copyZaloSb.AppendLine(string.Format("   • 36s 4D x {0:N0}k", plan.Unit4D_36 / 1000));
+            if (plan.Cost4D_16 > 0) copyZaloSb.AppendLine(string.Format("   • 16s 4D x {0:N0}k", plan.Unit4D_16 / 1000));
+            if (plan.Cost4D_4 > 0) copyZaloSb.AppendLine(string.Format("   • 4s 4D x {0:N0}k", plan.Unit4D_4 / 1000));
+            copyZaloSb.AppendLine(string.Format("[{0}]", plan.ShieldLabel));
             copyZaloSb.AppendLine("--------------------------------------------------");
 
             // Xây dựng JSON
             var sb = new StringBuilder();
             sb.Append("{");
+            sb.AppendFormat("\"mode\": \"{0}\",", EscapeJson(mode));
+            sb.AppendFormat("\"modeLabel\": \"{0}\",", EscapeJson(plan.ModeLabel));
+            sb.AppendFormat("\"shieldLabel\": \"{0}\",", EscapeJson(plan.ShieldLabel));
             sb.AppendFormat("\"budget\": {0},", budget);
             sb.AppendFormat("\"actualTotal\": {0},", actualTotal);
             sb.AppendFormat("\"btLo\": {0},", btLo);
@@ -589,6 +606,16 @@ namespace TidsTheory
             sb.AppendFormat("\"cost3D\": {0},", cost3D);
             sb.AppendFormat("\"c3D_bt\": {0},", c3D_bt);
             sb.AppendFormat("\"c3D_base\": {0},", c3D_base);
+            sb.AppendFormat("\"unit3D_27\": {0},", plan.Unit3D_27);
+            sb.AppendFormat("\"unit3D_12\": {0},", plan.Unit3D_12);
+            sb.AppendFormat("\"unit4D_81\": {0},", plan.Unit4D_81);
+            sb.AppendFormat("\"unit4D_36\": {0},", plan.Unit4D_36);
+            sb.AppendFormat("\"unit4D_16\": {0},", plan.Unit4D_16);
+            sb.AppendFormat("\"unit4D_4\": {0},", plan.Unit4D_4);
+            sb.AppendFormat("\"cost4D_36\": {0},", plan.Cost4D_36);
+            sb.AppendFormat("\"cost4D_16\": {0},", plan.Cost4D_16);
+            sb.AppendFormat("\"cost4D_4\": {0},", plan.Cost4D_4);
+            sb.AppendFormat("\"cost3D4DTotal\": {0},", plan.Cost3D4DTotal);
 
             sb.AppendFormat("\"bt4D\": \"{0}\",", bt4D);
             sb.AppendFormat("\"dan4D_4\": [{0}],", string.Join(",", dan4D_4.Select(x => "\"" + x + "\"")));
@@ -606,7 +633,7 @@ namespace TidsTheory
             res.Close();
         }
 
-        private static void HandleApiHistory(HttpListenerResponse res, int days)
+        private static void HandleApiHistory(HttpListenerResponse res, int days, string mode = "classic")
         {
             List<LotteryRecord> localRecs;
             lock (dataLock)
@@ -702,36 +729,33 @@ namespace TidsTheory
                 bool hit4D_36 = !string.IsNullOrEmpty(actual4D) && dan4D_36.Contains(actual4D);
                 bool hit4D_81 = !string.IsNullOrEmpty(actual4D) && dan4D_81.Contains(actual4D);
 
-                // Tính toán hiệu quả tài chính danh mục chuẩn số nguyên (100% Integer & Zero-Loss Shield)
-                bool isCoilingOrChaos = (regime.Regime == MarketRegimeType.Coiling || regime.Regime == MarketRegimeType.Chaos);
-                bool isPeak = (regime.Regime == MarketRegimeType.Peak);
-                long dayCost = 500000;
-                
-                // Tam thủ lô 6 điểm nguyên: mỗi con 2 điểm nguyên (BTL 2đ, STL 2đ, Lót 2đ = 165k)
-                long revLo = (long)tamThuHits * 2 * 80000; // Mỗi nháy nổ là 2 điểm = 160.000 đ
-                
+                // Tính toán hiệu quả tài chính danh mục đồng bộ từ ComputePortfolioAllocation (Lô 27k→96k, Đề 1k→96k)
+                var histPlan = Program.ComputePortfolioAllocation(500000, mode, regime.Regime, 23);
+                long dayCost = histPlan.TotalAllocated;
+
+                int loHits1 = actual.LoList.Count(x => x == top4[0]);
+                int loHits2 = actual.LoList.Count(x => x == top4[1]);
+                long revLo = ((long)loHits1 * histPlan.StPts1 + (long)loHits2 * histPlan.StPts2 + (long)lotHits * histPlan.LotPts) * Program.LOTTO_PAYOUT_PER_PT;
+
                 long revDe = 0;
-                // Đề Lõi E42 x 6k (252k): Ăn 6k * 99 = 594.000 đ -> Luôn luôn LÃI ÍT NHẤT +94k dù Lô trượt sạch!
-                // Đề Vỏ E65 23s: Peak & Coiling đánh 3k (ăn 297.000 đ bù 60% vốn); Convergent đánh 1k (ăn 99k)
                 if (hitE42)
                 {
-                    revDe = 6000 * 99; // 594.000 đ
+                    revDe = histPlan.C42 * 96L;
                 }
                 else if (hitE65)
                 {
-                    long shellUnit = (isPeak || isCoilingOrChaos) ? 3000 : 1000;
-                    revDe = shellUnit * 99; // 297.000 đ hoặc 99.000 đ
+                    revDe = histPlan.C65 * 96L;
                 }
-                
+
                 long rev3D = 0;
-                if (hit3D_27 || hit3D) rev3D = 1000 * 960; // 3D ăn 1:960
-                
+                if (hit3D_27) rev3D += histPlan.Unit3D_27 * 960L;
+                if (hit3D) rev3D += histPlan.Unit3D_12 * 960L;
+
                 long rev4D = 0;
-                if (!isCoilingOrChaos && !isPeak)
-                {
-                    // Chỉ bật 4D ở pha Ký Tế (Convergent) để bắt jackpot 8.88M, khóa ở Peak/Coiling chống chảy máu vốn
-                    if (hit4D_81 || hit4D_36 || hit4D_16) rev4D = 1000 * 8880; // 4D ăn 1:8.880
-                }
+                if (hit4D_81) rev4D += histPlan.Unit4D_81 * 8880L;
+                if (hit4D_36) rev4D += histPlan.Unit4D_36 * 8880L;
+                if (hit4D_16) rev4D += histPlan.Unit4D_16 * 8880L;
+                if (hit4D_4) rev4D += histPlan.Unit4D_4 * 8880L;
 
                 long totalRevenue = revLo + revDe + rev3D + rev4D;
                 long netPnl = totalRevenue - dayCost;

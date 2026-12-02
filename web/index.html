@@ -123,31 +123,47 @@
     <!-- ============================================================== -->
     <div id="tab-predict" class="space-y-3.5">
 
-      <!-- NGÂN SÁCH ĐẦU TƯ -->
+      <!-- NGÂN SÁCH ĐẦU TƯ & CHẾ ĐỘ PHÂN BỔ -->
       <section class="bg-daoDark-800 rounded-2xl p-3.5 border border-daoGold-600/30 gold-box">
+        <!-- Mode Switcher -->
+        <div class="grid grid-cols-2 gap-1.5 mb-2.5 p-1 bg-daoDark-900/90 rounded-xl border border-gray-800">
+          <button id="mode-classic" onclick="setAllocMode('classic')" class="py-1.5 px-2 rounded-lg text-[11px] font-bold bg-daoGold-600 text-white shadow-sm transition-all flex items-center justify-center gap-1">
+            <span>⚖️ Cân Bằng Tam Tài</span>
+          </button>
+          <button id="mode-breakeven" onclick="setAllocMode('breakeven')" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold text-gray-300 hover:text-white transition-all flex items-center justify-center gap-1">
+            <span>🛡️ Khiên Hòa 100% + 3D/4D</span>
+          </button>
+        </div>
+
         <div class="flex items-center justify-between mb-2">
           <label class="text-[11px] font-bold text-daoGold-400 uppercase tracking-wider flex items-center gap-1">
-            <span>💰 Ngân Sách Ngày</span>
+            <span>💰 Ngân Sách Ngày (200k – 2 Tr)</span>
           </label>
           <span id="budgetDisplay" class="text-base font-black text-daoGold-400">500.000 VNĐ</span>
         </div>
 
         <!-- Quick Pills -->
         <div class="grid grid-cols-5 gap-1.5 mb-2.5 text-xs">
-          <button onclick="setBudget(300000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">300k</button>
+          <button onclick="setBudget(200000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">200k</button>
           <button onclick="setBudget(500000)" class="budget-pill py-1.5 rounded-lg border border-daoGold-500 bg-daoGold-600/30 text-daoGold-300 font-bold text-center">500k</button>
           <button onclick="setBudget(1000000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">1 Tr</button>
+          <button onclick="setBudget(1500000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">1.5 Tr</button>
           <button onclick="setBudget(2000000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">2 Tr</button>
-          <button onclick="setBudget(3000000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">3 Tr</button>
         </div>
 
         <!-- Input Slider -->
         <div class="py-1">
-          <input type="range" id="budgetRange" min="300000" max="5000000" step="100000" value="500000" oninput="onRangeChange(this.value)" class="w-full accent-amber-500 cursor-pointer h-1.5 bg-gray-700 rounded-lg">
+          <input type="range" id="budgetRange" min="200000" max="2000000" step="50000" value="500000" oninput="onRangeChange(this.value)" class="w-full accent-amber-500 cursor-pointer h-1.5 bg-gray-700 rounded-lg">
+        </div>
+
+        <!-- Summary bar -->
+        <div id="allocSummaryBar" class="mt-2 px-2.5 py-1.5 rounded-lg bg-daoDark-900/80 border border-gray-800/80 text-[10px] text-gray-300 flex items-center justify-between gap-2">
+          <span id="allocShieldText" class="truncate text-amber-200/90">Lô 27k→96k • Đề 1k→96k</span>
+          <span id="actualTotalDisplay" class="font-bold text-emerald-300 whitespace-nowrap">Thực chi: 500.000 đ</span>
         </div>
 
         <!-- ACTION BUTTONS 1-CLICK -->
-        <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-gray-800">
+        <div class="grid grid-cols-2 gap-2 mt-2.5 pt-2.5 border-t border-gray-800">
           <button onclick="copyZaloText()" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-gradient-to-r from-daoGold-600 to-amber-600 hover:from-daoGold-500 hover:to-amber-500 text-white font-bold text-[11px] shadow-md active:scale-95 transition-transform">
             <span>📱 Copy Gửi Zalo/Tin</span>
           </button>
@@ -250,7 +266,7 @@
               00, 06, 08, 09, 11, 12, 14, 17, 21, 23, 24, 28, 29, 32, 34, 35, 36, 39, 40, 42, 43, 45, 47, 50, 51, 52, 57, 61, 63, 65, 67, 71, 75, 76, 79, 84, 85, 89, 94, 96, 97, 99
             </div>
             <div class="mt-1.5 text-[9px] text-emerald-400 flex items-center justify-between pt-1 border-t border-gray-800/60">
-              <span id="e42WinText">Đề về E42: Thu ngay 297.000 đ (Bù phần lớn vốn ngày)</span>
+              <span id="e42WinText">Đề về E42: Thu ngay 288.000 đ (Bù phần lớn vốn ngày)</span>
               <button onclick="toggleExpandDe()" class="underline text-daoGold-400 font-bold">Xem tất cả</button>
             </div>
           </div>
@@ -317,8 +333,8 @@
       <section class="bg-daoDark-800 rounded-2xl p-3.5 border border-purple-500/30">
         <div class="flex items-center justify-between border-b border-gray-800 pb-2 mb-2.5">
           <div class="flex items-center gap-1.5">
-            <span class="text-xs font-black text-purple-400">TRỤC 3: THIÊN THỜI (TRỤ CỘT ĐÒN BẨY)</span>
-            <span class="text-[9px] bg-purple-950 text-purple-300 border border-purple-800/60 px-1.5 py-0.2 rounded-full font-bold">108k Cố Định</span>
+            <span class="text-xs font-black text-purple-400">TRỤC 3: THIÊN THỜI (ĐÒN BẨY 3D & 4D)</span>
+            <span id="truc3ModeBadge" class="text-[9px] bg-purple-950 text-purple-300 border border-purple-800/60 px-1.5 py-0.2 rounded-full font-bold">Săn Theo Thời Khí</span>
           </div>
           <div class="text-right">
             <span class="text-[10px] text-gray-400 mr-1">Tổng Trục 3:</span>
@@ -368,7 +384,7 @@
           </div>
         </div>
 
-        <!-- 3. Dàn 3D 12 Số Tinh Tuyển (Bổ sung khi Peak/Convergent) -->
+        <!-- 3. Dàn 3D 12 Số Tinh Tuyển (Bổ sung khi Peak/Convergent hoặc dư Khiên) -->
         <div class="bg-daoDark-900/90 p-2 rounded-xl border border-purple-500/30 flex items-center justify-between">
           <div class="flex-1 mr-2">
             <div class="flex items-center justify-between">
@@ -381,96 +397,15 @@
             <span class="text-[10px] font-bold text-purple-300" id="cost3DPerTicket">+2k/vé (24k)</span>
           </div>
         </div>
-      </section>
 
-      <!-- MA TRẬN KỊCH BẢN THU HOÀN VỐN (XÁC SUẤT BẢO TOÀN VỐN >= 90%) -->
-      <section class="bg-daoDark-800 rounded-2xl p-3.5 border border-daoGold-600/30 space-y-2.5">
-        <div class="flex items-center justify-between border-b border-gray-800 pb-2">
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs font-black text-daoGold-400 uppercase tracking-wide">🎯 KỊCH BẢN BẢO TOÀN VỐN (≥ 90%)</span>
+        <!-- 4. Dàn 4D Trọng Tâm Bổ Sung (36s / 16s / 4s khi có phần dư) -->
+        <div id="dan4DSmallBox" class="hidden mt-2 bg-daoDark-900/90 p-2 rounded-xl border border-cyan-500/30 flex items-center justify-between">
+          <div class="flex-1 mr-2">
+            <div class="text-[9px] font-bold text-cyan-300 uppercase">💎 4D Trọng Tâm Bổ Sung (36s / 16s / 4s)</div>
+            <div class="text-[10px] text-cyan-100/90 font-mono mt-0.5" id="dan4DSmallText">--</div>
           </div>
-          <span class="text-[9px] text-emerald-300 bg-emerald-950/80 px-1.5 py-0.5 rounded border border-emerald-700/60 font-bold">100% Số Nguyên</span>
-        </div>
-
-        <div class="space-y-2 text-[11px]">
-          <!-- Kịch bản 1: Bảo toàn sàn -->
-          <div class="bg-daoDark-850 p-2.5 rounded-xl border border-emerald-900/60 flex items-center justify-between">
-            <div>
-              <div class="font-bold text-gray-200 flex items-center gap-1">
-                <span class="text-emerald-400 text-[10px]">⚖️ KB1 - BẢO TOÀN SÀN:</span>
-                <span id="scen1Label">Nổ Đề E42 hoặc Nổ 1 STL (3đ)</span>
-              </div>
-              <div class="text-[9px] text-gray-400">Thu hồi 60% vốn ngay cả khi vế kia trượt</div>
-            </div>
-            <div class="text-right">
-              <strong class="text-emerald-400 text-xs block" id="scen1Text">Thu 297.000 đ</strong>
-              <span class="text-[9px] text-emerald-400 font-semibold" id="scen1Sub">Hồi 59.4% vốn</span>
-            </div>
-          </div>
-
-          <!-- Kịch bản 2: Đắc Lợi (Ăn kép cả Lô và Đề) -->
-          <div class="bg-daoDark-850 p-2.5 rounded-xl border border-amber-900/60 flex items-center justify-between">
-            <div>
-              <div class="font-bold text-gray-200 flex items-center gap-1">
-                <span class="text-amber-400 text-[10px]">💰 KB2 - ĐẮC LỢI (ĂN KÉP):</span>
-                <span id="scen2Label">Nổ CẢ LÔ STL VÀ ĐỀ E42</span>
-              </div>
-              <div class="text-[9px] text-gray-400">Cả 2 tầng cùng nổ đồng pha</div>
-            </div>
-            <div class="text-right">
-              <strong class="text-amber-400 text-xs block" id="scen2Text">Thu 594.000 đ</strong>
-              <span class="text-[9px] text-amber-400 font-semibold" id="scen2Sub">LÃI RÒNG +94.000 đ</span>
-            </div>
-          </div>
-
-          <!-- Kịch bản 3: Nháy kép -->
-          <div class="bg-daoDark-850 p-2.5 rounded-xl border border-cyan-900/60 flex items-center justify-between">
-            <div>
-              <div class="font-bold text-gray-200 flex items-center gap-1">
-                <span class="text-cyan-400 text-[10px]">📈 KB3 - NHÁY KÉP:</span>
-                <span id="scen3Label">STL Nổ 2 Nháy (hoặc 2 con STL cùng về)</span>
-              </div>
-              <div class="text-[9px] text-gray-400">Động cơ Lô bứt phá độc lập</div>
-            </div>
-            <div class="text-right">
-              <strong class="text-cyan-400 text-xs block" id="scen3Text">Thu 594.000 đ</strong>
-              <span class="text-[9px] text-cyan-400 font-semibold" id="scen3Sub">LÃI RÒNG +94.000 đ</span>
-            </div>
-          </div>
-
-          <!-- Kịch bản 4: Nổ 27s 3D -->
-          <div class="bg-daoDark-850 p-2.5 rounded-xl border border-purple-500/40 bg-gradient-to-r from-daoDark-850 to-purple-950/20 flex items-center justify-between">
-            <div>
-              <div class="font-bold text-purple-300 flex items-center gap-1">
-                <span class="text-purple-400 text-[10px]">🔥 KB4 - THIÊN THỜI 3D:</span>
-                <span id="scen4Label">NỔ DÀN 27 SỐ 3D (Ăn 1:960)</span>
-              </div>
-              <div class="text-[9px] text-gray-400">Trụ cột đòn bẩy 27k phát huy sức mạnh</div>
-            </div>
-            <div class="text-right">
-              <strong class="text-purple-300 text-xs block" id="scen4Text">Thu 960.000 đ</strong>
-              <span class="text-[9px] text-purple-400 font-semibold" id="scen4Sub">LÃI RÒNG +460.000 đ</span>
-            </div>
-          </div>
-
-          <!-- Kịch bản 5: Nổ 81s 4D -->
-          <div class="bg-daoDark-850 p-2.5 rounded-xl border border-daoGold-600/40 bg-gradient-to-r from-daoDark-850 to-daoGold-950/20 flex items-center justify-between">
-            <div>
-              <div class="font-bold text-daoGold-300 flex items-center gap-1">
-                <span class="text-daoGold-400 text-[10px]">💎 KB5 - ĐẠI ĐỘT BIẾN 4D:</span>
-                <span id="scen5Label">NỔ DÀN 81 SỐ 4D (Ăn 1:8.880)</span>
-              </div>
-              <div class="text-[9px] text-gray-400">Đột phá tài chính tối thượng</div>
-            </div>
-            <div class="text-right">
-              <strong class="text-daoGold-400 text-xs block" id="scen5Text">Thu 8.880.000 đ</strong>
-              <span class="text-[9px] text-daoGold-400 font-semibold" id="scen5Sub">SIÊU LỢI NHUẬN +8.38 Tr</span>
-            </div>
-          </div>
-
-          <!-- Ghi chú bảo chứng xác suất -->
-          <div class="text-[9px] text-gray-400 text-center pt-0.5">
-            ★ P(Bảo toàn vốn) ≥ 90.24% nội ngày Peak | ≥ 98.28% chu kỳ 2 ngày | Trần Đề ≤ E65 | Bỏ sạch Xiên
+          <div class="text-right whitespace-nowrap">
+            <span class="text-[10px] font-bold text-cyan-300" id="cost4DSmallText">0 đ</span>
           </div>
         </div>
       </section>
@@ -790,12 +725,35 @@
   <!-- JAVASCRIPT LOGIC -->
   <script>
     let currentBudget = 500000;
+    let currentMode = localStorage.getItem('dao_dich_alloc_mode') || 'classic';
     let predictData = null;
     let statusData = null;
     let parsedData = null;
 
+    function updateModeButtons() {
+      const btnClassic = document.getElementById('mode-classic');
+      const btnBe = document.getElementById('mode-breakeven');
+      if (!btnClassic || !btnBe) return;
+      if (currentMode === 'breakeven') {
+        btnBe.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold bg-emerald-600 text-white shadow-sm transition-all flex items-center justify-center gap-1';
+        btnClassic.className = 'py-1.5 px-2 rounded-lg text-[11px] font-semibold text-gray-300 hover:text-white transition-all flex items-center justify-center gap-1';
+      } else {
+        btnClassic.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold bg-daoGold-600 text-white shadow-sm transition-all flex items-center justify-center gap-1';
+        btnBe.className = 'py-1.5 px-2 rounded-lg text-[11px] font-semibold text-gray-300 hover:text-white transition-all flex items-center justify-center gap-1';
+      }
+    }
+
+    function setAllocMode(mode) {
+      currentMode = (mode === 'breakeven') ? 'breakeven' : 'classic';
+      try { localStorage.setItem('dao_dich_alloc_mode', currentMode); } catch (e) {}
+      updateModeButtons();
+      fetchPredict(currentBudget);
+      fetchHistory(typeof currentHistoryDays !== 'undefined' && currentHistoryDays ? currentHistoryDays : 15);
+    }
+
     // Khởi chạy khi load trang
     window.addEventListener('DOMContentLoaded', () => {
+      updateModeButtons();
       fetchStatus();
       fetchPredict(currentBudget);
       fetchHistory(15);
@@ -841,17 +799,19 @@
 
     function onRangeChange(val) {
       currentBudget = parseInt(val);
+      if (isNaN(currentBudget) || currentBudget < 200000) currentBudget = 200000;
+      if (currentBudget > 2000000) currentBudget = 2000000;
       document.getElementById('budgetDisplay').innerText = currentBudget.toLocaleString('vi-VN') + ' VNĐ';
 
-      // Cập nhật style pills
+      // Cập nhật style pills (200k - 2 Tr)
       document.querySelectorAll('.budget-pill').forEach(btn => {
-        const text = btn.innerText.toLowerCase();
+        const text = btn.innerText.trim().toLowerCase();
         let bVal = 500000;
-        if (text.includes('300')) bVal = 300000;
-        else if (text.includes('500')) bVal = 500000;
-        else if (text.includes('1 tr')) bVal = 1000000;
-        else if (text.includes('2 tr')) bVal = 2000000;
-        else if (text.includes('3 tr')) bVal = 3000000;
+        if (text === '200k') bVal = 200000;
+        else if (text === '500k') bVal = 500000;
+        else if (text === '1 tr') bVal = 1000000;
+        else if (text === '1.5 tr') bVal = 1500000;
+        else if (text === '2 tr') bVal = 2000000;
 
         if (bVal === currentBudget) {
           btn.className = 'budget-pill py-1.5 rounded-lg border border-daoGold-500 bg-daoGold-600/30 text-daoGold-300 font-bold text-center';
@@ -929,17 +889,22 @@
 
     async function fetchPredict(budget) {
       try {
-        const res = await fetch('/api/predict?budget=' + budget + '&_t=' + Date.now(), { cache: 'no-store' });
+        const res = await fetch('/api/predict?budget=' + budget + '&mode=' + encodeURIComponent(currentMode) + '&_t=' + Date.now(), { cache: 'no-store' });
         const data = await res.json();
         predictData = data;
+
+        const elAllocShield = document.getElementById('allocShieldText');
+        if (elAllocShield) elAllocShield.innerText = data.shieldLabel || 'Lô 27k→96k • Đề 1k→96k';
+        const elActualTotal = document.getElementById('actualTotalDisplay');
+        if (elActualTotal) elActualTotal.innerText = 'Thực chi: ' + (data.actualTotal || data.budget || budget).toLocaleString('vi-VN') + ' đ';
 
         // Trục 1: Địa Lợi - Tam Thủ Lô
         const costTruc1 = data.costStLo + data.costLotLo;
         document.getElementById('costTruc1TotalText').innerText = costTruc1.toLocaleString('vi-VN') + ' đ';
         document.getElementById('stlDisplay').innerText = pad2(data.btLo) + ' - ' + pad2(data.stLo);
-        const pts1 = data.stPts1 || data.stPts || 3;
-        const pts2 = data.stPts2 || data.stPts || 3;
-        document.getElementById('stlPtsDisplay').innerText = `${pad2(data.btLo)} (${pts1}đ), ${pad2(data.stLo)} (${pts2}đ)`;
+        const pts1 = data.stPts1 !== undefined ? data.stPts1 : (data.stPts || 0);
+        const pts2 = data.stPts2 !== undefined ? data.stPts2 : (data.stPts || 0);
+        document.getElementById('stlPtsDisplay').innerText = costTruc1 > 0 ? `${pad2(data.btLo)} (${pts1}đ), ${pad2(data.stLo)} (${pts2}đ)` : 'Tắt (Dồn Khiên E65 Hòa 100%)';
         document.getElementById('costStlText').innerText = data.costStLo.toLocaleString('vi-VN') + ' đ';
         
         const elLotDisplay = document.getElementById('lotDisplay');
@@ -968,7 +933,7 @@
         const elE42Cost = document.getElementById('e42CostDisplay');
         if (elE42Cost) elE42Cost.innerText = `Cược ${c42Val.toLocaleString('vi-VN')} đ/số (${costE42.toLocaleString('vi-VN')} đ)`;
         const elE42Win = document.getElementById('e42WinText');
-        if (elE42Win) elE42Win.innerText = `Đề về E42: Thu ngay ${(c42Val * 99).toLocaleString('vi-VN')} đ (Bù phần lớn vốn ngày)`;
+        if (elE42Win) elE42Win.innerText = `Đề về E42: Thu ngay ${(c42Val * 96).toLocaleString('vi-VN')} đ (${data.mode === 'breakeven' ? 'Hòa vốn ≥ 100%' : 'Tỷ lệ chuẩn 1:96'})`;
 
         const e65 = data.e65 || [];
         const e42Set = new Set(e42 || []);
@@ -982,7 +947,7 @@
         const elE65Cost = document.getElementById('e65CostDisplay');
         if (elE65Cost) elE65Cost.innerText = `${e65Rim.length}s x ${c65Val.toLocaleString('vi-VN')} đ (${costE65.toLocaleString('vi-VN')} đ)`;
         const elE65Win = document.getElementById('e65WinText');
-        if (elE65Win) elE65Win.innerText = `Đề về ${e65Rim.length}s biên: Thu ${(c65Val * 99).toLocaleString('vi-VN')} đ | Tổng 65s không trùng`;
+        if (elE65Win) elE65Win.innerText = `Đề về ${e65Rim.length}s biên: Thu ${(c65Val * 96).toLocaleString('vi-VN')} đ | Tổng 65s không trùng`;
         
         const elE27Cost = document.getElementById('e27CostDisplay');
         if (elE27Cost) elE27Cost.innerText = costE27 > 0 ? `+${(data.c27 || 1000).toLocaleString('vi-VN')} đ (${costE27.toLocaleString('vi-VN')} đ)` : 'Tắt (0 đ)';
@@ -997,23 +962,33 @@
         const elBsmCoiling = document.getElementById('bsmCoilingDisplay');
         if (elBsmCoiling) elBsmCoiling.innerText = (data.bsmCoiling || []).slice().sort((a,b)=>a-b).map(pad2).join(', ');
 
-        // Trục 3: Thiên Thời - Trụ Cột Đòn Bẩy Thường Trực 27s 3D & 81s 4D
-        const cost27_3D = data.cost27_3D || 27000;
-        const cost81_4D = data.cost81_4D !== undefined ? data.cost81_4D : 81000;
+        // Trục 3: Thiên Thời - Đòn bẩy 3D & 4D theo Thời Khí & Phần dư Khiên
+        const cost27_3D = data.cost27_3D || 0;
+        const cost81_4D = data.cost81_4D || 0;
         const cost3D_12 = data.cost3D_12 || 0;
-        const totalTruc3 = cost27_3D + cost81_4D + cost3D_12;
+        const cost4D_small = data.cost4D_small || 0;
+        const totalTruc3 = data.cost3D4DTotal !== undefined ? data.cost3D4DTotal : (cost27_3D + cost81_4D + cost3D_12 + cost4D_small);
         document.getElementById('cost3DText').innerText = totalTruc3.toLocaleString('vi-VN') + ' đ';
 
+        const elTruc3Badge = document.getElementById('truc3ModeBadge');
+        if (elTruc3Badge) {
+          elTruc3Badge.innerText = data.mode === 'breakeven' ? 'Dồn Dư Khiên Săn 3D/4D' : 'Săn Theo Thời Khí';
+        }
+
+        const u3_27 = data.unit3D_27 || (cost27_3D / 27);
         const elCost27_3D = document.getElementById('cost27_3DDisplay');
-        if (elCost27_3D) elCost27_3D.innerText = `27 vé x 1k = ${cost27_3D.toLocaleString('vi-VN')} đ`;
+        if (elCost27_3D) {
+          elCost27_3D.innerText = cost27_3D > 0 ? `27 vé x ${(u3_27 / 1000).toLocaleString('vi-VN')}k = ${cost27_3D.toLocaleString('vi-VN')} đ` : 'Tắt (0 đ)';
+        }
         const elDan3D_27 = document.getElementById('dan3D_27Display');
         if (elDan3D_27 && data.dan3D_27 && data.dan3D_27.length > 0) {
           elDan3D_27.innerText = data.dan3D_27.join(', ');
         }
 
+        const u4_81 = data.unit4D_81 || (cost81_4D / 81);
         const elCost81_4D = document.getElementById('cost81_4DDisplay');
         if (elCost81_4D) {
-          elCost81_4D.innerText = cost81_4D > 0 ? `81 vé x 1k = ${cost81_4D.toLocaleString('vi-VN')} đ` : 'Tạm dừng ở Chaos (0 đ)';
+          elCost81_4D.innerText = cost81_4D > 0 ? `81 vé x ${(u4_81 / 1000).toLocaleString('vi-VN')}k = ${cost81_4D.toLocaleString('vi-VN')} đ` : 'Không bật 81s (0 đ)';
         }
         const elDan4D_81 = document.getElementById('dan4D_81Preview');
         if (elDan4D_81 && data.dan4D_81 && data.dan4D_81.length > 0) {
@@ -1027,68 +1002,21 @@
           elCost3DPerTicket.innerText = cost3D_12 > 0 ? `+${(cost3D_12 / 12).toLocaleString('vi-VN')} đ/vé (${cost3D_12.toLocaleString('vi-VN')} đ)` : 'Tắt (0 đ)';
         }
 
-        // MA TRẬN KỊCH BẢN THU HOÀN VỐN (XÁC SUẤT BẢO TOÀN VỐN >= 90%)
-        const win1Lo = Math.floor(pts1 * 99000);
-        const winDe42 = Math.floor((data.c42 || 3000) * 99);
-
-        // 1. Kịch bản 1: BẢO TOÀN SÀN (Nổ Đề E42 hoặc 1 con STL 3đ)
-        const winKB1 = Math.max(win1Lo, winDe42);
-        const elScen1Label = document.getElementById('scen1Label');
-        if (elScen1Label) elScen1Label.innerText = `Nổ Đề E42 hoặc Nổ 1 STL (${pts1}đ)`;
-        const elScen1Text = document.getElementById('scen1Text');
-        if (elScen1Text) elScen1Text.innerText = `Thu ${winKB1.toLocaleString('vi-VN')} đ`;
-        const elScen1Sub = document.getElementById('scen1Sub');
-        if (elScen1Sub) {
-          elScen1Sub.innerText = `Hồi ${((winKB1/budget)*100).toFixed(1)}% vốn`;
-        }
-
-        // 2. Kịch bản 2: ĐẮC LỢI (Ăn kép cả Lô STL và Đề E42)
-        const winKB2 = win1Lo + winDe42;
-        const elScen2Label = document.getElementById('scen2Label');
-        if (elScen2Label) elScen2Label.innerText = `Nổ CẢ LÔ STL VÀ ĐỀ E42`;
-        const elScen2Text = document.getElementById('scen2Text');
-        if (elScen2Text) elScen2Text.innerText = `Thu ${winKB2.toLocaleString('vi-VN')} đ`;
-        const elScen2Sub = document.getElementById('scen2Sub');
-        if (elScen2Sub) {
-          const diff2 = winKB2 - budget;
-          elScen2Sub.innerText = `LÃI RÒNG +${diff2.toLocaleString('vi-VN')} đ`;
-        }
-
-        // 3. Kịch bản 3: NHÁY KÉP (STL Nổ 2 Nháy)
-        const winKB3 = 2 * win1Lo;
-        const elScen3Label = document.getElementById('scen3Label');
-        if (elScen3Label) elScen3Label.innerText = `STL Nổ 2 Nháy (${pad2(data.btLo)} hoặc ${pad2(data.stLo)})`;
-        const elScen3Text = document.getElementById('scen3Text');
-        if (elScen3Text) elScen3Text.innerText = `Thu ${winKB3.toLocaleString('vi-VN')} đ`;
-        const elScen3Sub = document.getElementById('scen3Sub');
-        if (elScen3Sub) {
-          const diff3 = winKB3 - budget;
-          elScen3Sub.innerText = `LÃI RÒNG +${diff3.toLocaleString('vi-VN')} đ`;
-        }
-
-        // 4. Kịch bản 4: THIÊN THỜI 3D (Nổ 27s 3D)
-        const multBudget = Math.max(1, Math.round(budget / 500000));
-        const winKB4 = 960000 * multBudget;
-        const elScen4Label = document.getElementById('scen4Label');
-        if (elScen4Label) elScen4Label.innerText = `NỔ DÀN 27 SỐ 3D (Ăn 1:960)`;
-        const elScen4Text = document.getElementById('scen4Text');
-        if (elScen4Text) elScen4Text.innerText = `Thu ${winKB4.toLocaleString('vi-VN')} đ`;
-        const elScen4Sub = document.getElementById('scen4Sub');
-        if (elScen4Sub) {
-          const diff4 = winKB4 - budget;
-          elScen4Sub.innerText = `LÃI RÒNG +${diff4.toLocaleString('vi-VN')} đ (Bù vốn 2 ngày)`;
-        }
-
-        // 5. Kịch bản 5: ĐẠI ĐỘT BIẾN 4D (Nổ 81s 4D)
-        const winKB5 = 8880000 * multBudget;
-        const elScen5Label = document.getElementById('scen5Label');
-        if (elScen5Label) elScen5Label.innerText = `NỔ DÀN 81 SỐ 4D (Ăn 1:8.880)`;
-        const elScen5Text = document.getElementById('scen5Text');
-        if (elScen5Text) elScen5Text.innerText = `Thu ${winKB5.toLocaleString('vi-VN')} đ`;
-        const elScen5Sub = document.getElementById('scen5Sub');
-        if (elScen5Sub) {
-          const diff5 = winKB5 - budget;
-          elScen5Sub.innerText = `SIÊU LỢI NHUẬN +${(diff5/1000000).toFixed(2)} Tr`;
+        const el4DSmallBox = document.getElementById('dan4DSmallBox');
+        if (el4DSmallBox) {
+          if (cost4D_small > 0) {
+            const parts4D = [];
+            if (data.cost4D_36 > 0) parts4D.push(`36s x ${(data.unit4D_36 / 1000)}k`);
+            if (data.cost4D_16 > 0) parts4D.push(`16s x ${(data.unit4D_16 / 1000)}k`);
+            if (data.cost4D_4 > 0) parts4D.push(`4s (${(data.dan4D_4 || []).join(',')}) x ${(data.unit4D_4 / 1000)}k`);
+            el4DSmallBox.classList.remove('hidden');
+            const el4DSmallText = document.getElementById('dan4DSmallText');
+            if (el4DSmallText) el4DSmallText.innerText = parts4D.join(' • ');
+            const elCost4DSmall = document.getElementById('cost4DSmallText');
+            if (elCost4DSmall) elCost4DSmall.innerText = cost4D_small.toLocaleString('vi-VN') + ' đ';
+          } else {
+            el4DSmallBox.classList.add('hidden');
+          }
         }
 
         // Render Bảng Toàn Bộ 24 Hạng Mục Dự Báo (Chuẩn lệnh Sheet)
@@ -1310,10 +1238,11 @@
 
     async function fetchHistory(days) {
       try {
+        currentHistoryDays = days;
         const rangeText = document.getElementById('historyRangeText');
         if (rangeText) rangeText.innerText = `${days} ngày gần nhất`;
 
-        const res = await fetch('/api/history?days=' + days + '&_t=' + Date.now(), { cache: 'no-store' });
+        const res = await fetch('/api/history?days=' + days + '&mode=' + encodeURIComponent(currentMode) + '&_t=' + Date.now(), { cache: 'no-store' });
         const data = await res.json();
 
         const recCount = document.getElementById('historyRecordCount');

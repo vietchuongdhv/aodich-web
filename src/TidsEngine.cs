@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -181,6 +182,263 @@ namespace TidsTheory
 
     public class Program
     {
+        public const long LOTTO_COST_PER_PT = 27000;
+        public const long LOTTO_PAYOUT_PER_PT = 96000;
+        public const long DE_PAYOUT_PER_1K = 96000;
+        public const long MIN_BUDGET = 200000;
+        public const long MAX_BUDGET = 2000000;
+
+        public class PortfolioAllocationPlan
+        {
+            public long Budget;
+            public string Mode;
+            public string ModeLabel;
+            public string ShieldLabel;
+
+            public int StPts1;
+            public int StPts2;
+            public int LotPts;
+            public long CostStLo;
+            public long CostLotLo;
+            public long CostLotto;
+
+            public long C42;
+            public long C65;
+            public long C27;
+            public long CostE42;
+            public long CostE65;
+            public long CostE27;
+            public long CostDe;
+
+            public long Unit3D_27;
+            public long Cost27_3D;
+            public long Unit3D_12;
+            public long Cost3D_12;
+
+            public long Unit4D_81;
+            public long Cost81_4D;
+            public long Unit4D_36;
+            public long Cost4D_36;
+            public long Unit4D_16;
+            public long Cost4D_16;
+            public long Unit4D_4;
+            public long Cost4D_4;
+            public long Cost4D_small;
+
+            public long CostDonBay;
+            public long Cost3D4DTotal;
+            public long TotalAllocated;
+        }
+
+        public static string NormalizeAllocMode(string mode)
+        {
+            if (string.IsNullOrEmpty(mode)) return "classic";
+            string m = mode.Trim().ToLowerInvariant();
+            if (m == "breakeven" || m == "be" || m == "hoa" || m == "khien" || m == "shield" || m == "hoa100")
+                return "breakeven";
+            return "classic";
+        }
+
+        private static void SpendTier(ref long rem, int ticketCount, ref long unitVar, long maxUnits)
+        {
+            if (ticketCount <= 0 || maxUnits <= 0 || rem < ticketCount * 1000L) return;
+            long canBuy = rem / (ticketCount * 1000L);
+            long addUnits = Math.Min(maxUnits, canBuy);
+            if (addUnits > 0)
+            {
+                unitVar += addUnits * 1000L;
+                rem -= addUnits * ticketCount * 1000L;
+            }
+        }
+
+        private static void SpendPair3D4D(ref long rem, ref long unit3D_27, ref long unit4D_81)
+        {
+            long pairs = rem / 108000L;
+            if (pairs > 0)
+            {
+                unit3D_27 += pairs * 1000L;
+                unit4D_81 += pairs * 1000L;
+                rem -= pairs * 108000L;
+            }
+        }
+
+        public static PortfolioAllocationPlan ComputePortfolioAllocation(long budget, string mode, MarketRegimeType regime, int rimCount = 23)
+        {
+            if (budget < MIN_BUDGET) budget = MIN_BUDGET;
+            if (budget > MAX_BUDGET) budget = MAX_BUDGET;
+            if (rimCount <= 0) rimCount = 23;
+            mode = NormalizeAllocMode(mode);
+
+            var p = new PortfolioAllocationPlan();
+            p.Budget = budget;
+            p.Mode = mode;
+
+            if (mode == "breakeven")
+            {
+                p.ModeLabel = "Khiên Hòa 100% + Săn 3D/4D";
+                long uBreak = (long)Math.Ceiling((double)budget / (double)DE_PAYOUT_PER_1K) * 1000L;
+                int totalDeCount = 42 + rimCount;
+                if (totalDeCount * uBreak > budget)
+                {
+                    uBreak = (budget / (totalDeCount * 1000L)) * 1000L;
+                }
+
+                p.C42 = uBreak;
+                p.C65 = uBreak;
+                p.C27 = 0;
+                p.CostE42 = 42L * uBreak;
+                p.CostE65 = (long)rimCount * uBreak;
+                p.CostE27 = 0;
+                p.CostDe = p.CostE42 + p.CostE65;
+
+                long rem = Math.Max(0, budget - p.CostDe);
+
+                if (regime == MarketRegimeType.Chaos)
+                {
+                    SpendTier(ref rem, 27, ref p.Unit3D_27, 100L);
+                    SpendTier(ref rem, 12, ref p.Unit3D_12, 100L);
+                    p.ShieldLabel = string.Format("Khiên E65 {0:N0}đ/số (Trúng thu {1:N0}đ >= 100% vốn) + Dồn 100% dư săn 3D (Khóa 4D pha Chaos)", uBreak, uBreak * 96L);
+                }
+                else if (regime == MarketRegimeType.Coiling)
+                {
+                    long rem3D = (rem * 75L) / 100L;
+                    if (rem3D < 27000 && rem >= 27000) rem3D = 27000;
+                    long spent3D = rem3D;
+                    SpendTier(ref spent3D, 27, ref p.Unit3D_27, 100L);
+                    SpendTier(ref spent3D, 12, ref p.Unit3D_12, 2L);
+                    rem -= (rem3D - spent3D);
+
+                    SpendTier(ref rem, 16, ref p.Unit4D_16, 2L);
+                    SpendTier(ref rem, 12, ref p.Unit3D_12, 100L);
+                    SpendTier(ref rem, 4, ref p.Unit4D_4, 10L);
+                    p.ShieldLabel = string.Format("Khiên E65 {0:N0}đ/số (Trúng thu {1:N0}đ >= 100% vốn) + Dồn dư săn trọng tâm 3D & 4D 16s", uBreak, uBreak * 96L);
+                }
+                else if (regime == MarketRegimeType.Convergent)
+                {
+                    SpendPair3D4D(ref rem, ref p.Unit3D_27, ref p.Unit4D_81);
+                    SpendTier(ref rem, 81, ref p.Unit4D_81, 2L);
+                    SpendTier(ref rem, 36, ref p.Unit4D_36, 3L);
+                    SpendTier(ref rem, 27, ref p.Unit3D_27, 2L);
+                    SpendTier(ref rem, 16, ref p.Unit4D_16, 4L);
+                    SpendTier(ref rem, 12, ref p.Unit3D_12, 4L);
+                    SpendTier(ref rem, 4, ref p.Unit4D_4, 10L);
+                    p.ShieldLabel = string.Format("Khiên E65 {0:N0}đ/số (Trúng thu {1:N0}đ >= 100% vốn) + Ưu tiên săn 4D & 3D (Pha Ký Tế)", uBreak, uBreak * 96L);
+                }
+                else
+                {
+                    SpendPair3D4D(ref rem, ref p.Unit3D_27, ref p.Unit4D_81);
+                    SpendTier(ref rem, 27, ref p.Unit3D_27, 2L);
+                    SpendTier(ref rem, 36, ref p.Unit4D_36, 2L);
+                    SpendTier(ref rem, 12, ref p.Unit3D_12, 4L);
+                    SpendTier(ref rem, 16, ref p.Unit4D_16, 4L);
+                    SpendTier(ref rem, 4, ref p.Unit4D_4, 10L);
+                    p.ShieldLabel = string.Format("Khiên E65 {0:N0}đ/số (Trúng thu {1:N0}đ >= 100% vốn) + Săn song hành 3D & 4D theo Thời Khí", uBreak, uBreak * 96L);
+                }
+            }
+            else
+            {
+                p.ModeLabel = "Cân Bằng Tam Tài";
+                int bSt1 = 2, bSt2 = 2, bLot = 2;
+                long bC42 = 3000, bC65 = 1000, bC27 = 0;
+                long b3D_27 = 1000, b4D_81 = 1000, b3D_12 = 0, b4D_4 = 0;
+
+                if (regime == MarketRegimeType.Peak)
+                {
+                    bSt1 = 3; bSt2 = 3; bLot = 1;
+                    bC42 = 3000; bC65 = 1000; bC27 = 1000;
+                    b3D_27 = 1000; b4D_81 = 1000; b3D_12 = 2000; b4D_4 = 4000;
+                }
+                else if (regime == MarketRegimeType.Convergent)
+                {
+                    bSt1 = 3; bSt2 = 2; bLot = 1;
+                    bC42 = 3000; bC65 = 3000; bC27 = 0;
+                    b3D_27 = 1000; b4D_81 = 1000; b3D_12 = 2000; b4D_4 = 2000;
+                }
+                else if (regime == MarketRegimeType.Coiling)
+                {
+                    bSt1 = 2; bSt2 = 2; bLot = 1;
+                    bC42 = 3000; bC65 = 3000; bC27 = 0;
+                    b3D_27 = 1000; b4D_81 = 1000;
+                }
+                else if (regime == MarketRegimeType.Chaos)
+                {
+                    bSt1 = 1; bSt2 = 1; bLot = 1;
+                    bC42 = 2000; bC65 = 2000; bC27 = 0;
+                    b3D_27 = 1000; b4D_81 = 0;
+                }
+
+                double scale = (double)budget / 500000.0;
+                p.StPts1 = Math.Max(1, (int)Math.Floor(bSt1 * scale));
+                p.StPts2 = Math.Max(1, (int)Math.Floor(bSt2 * scale));
+                p.LotPts = (budget >= 250000) ? Math.Max(1, (int)Math.Floor(bLot * scale)) : 0;
+
+                p.C42 = Math.Max(1000L, ((long)Math.Floor((bC42 * scale) / 1000.0)) * 1000L);
+                p.C65 = Math.Max(1000L, ((long)Math.Floor((bC65 * scale) / 1000.0)) * 1000L);
+                p.C27 = (bC27 > 0 && budget >= 500000) ? ((long)Math.Floor((bC27 * scale) / 1000.0)) * 1000L : 0L;
+
+                // Bảo vệ cứng không vượt ngân sách với các mức vốn nhỏ (200k-450k)
+                while (((long)(p.StPts1 + p.StPts2 + p.LotPts) * LOTTO_COST_PER_PT + 42L * p.C42 + (long)rimCount * p.C65 + 12L * p.C27) > budget)
+                {
+                    if (p.C27 > 0) p.C27 -= 1000L;
+                    else if (p.LotPts > 0) p.LotPts--;
+                    else if (p.C65 > 1000L) p.C65 -= 1000L;
+                    else if (p.C42 > 1000L) p.C42 -= 1000L;
+                    else if (p.StPts2 > 1) p.StPts2--;
+                    else if (p.StPts1 > 1) p.StPts1--;
+                    else break;
+                }
+
+                p.CostStLo = (long)(p.StPts1 + p.StPts2) * LOTTO_COST_PER_PT;
+                p.CostLotLo = (long)p.LotPts * LOTTO_COST_PER_PT;
+                p.CostLotto = p.CostStLo + p.CostLotLo;
+
+                p.CostE42 = 42L * p.C42;
+                p.CostE65 = (long)rimCount * p.C65;
+                p.CostE27 = 12L * p.C27;
+                p.CostDe = p.CostE42 + p.CostE65 + p.CostE27;
+
+                long rem = Math.Max(0, budget - p.CostLotto - p.CostDe);
+                long max27 = Math.Max(1L, (long)Math.Floor((b3D_27 * scale) / 1000.0));
+                SpendTier(ref rem, 27, ref p.Unit3D_27, max27);
+
+                if (regime != MarketRegimeType.Chaos && b4D_81 > 0)
+                {
+                    long max81 = Math.Max(1L, (long)Math.Floor((b4D_81 * scale) / 1000.0));
+                    SpendTier(ref rem, 81, ref p.Unit4D_81, max81);
+                }
+                if (b3D_12 > 0)
+                {
+                    long max12 = Math.Max(1L, (long)Math.Floor((b3D_12 * scale) / 1000.0));
+                    SpendTier(ref rem, 12, ref p.Unit3D_12, max12);
+                }
+                if (regime != MarketRegimeType.Chaos && b4D_4 > 0)
+                {
+                    long max4 = Math.Max(1L, (long)Math.Floor((b4D_4 * scale) / 1000.0));
+                    SpendTier(ref rem, 4, ref p.Unit4D_4, max4);
+                }
+                if (regime != MarketRegimeType.Chaos && p.Unit4D_81 == 0 && rem >= 4000)
+                {
+                    SpendTier(ref rem, 36, ref p.Unit4D_36, 1L);
+                    SpendTier(ref rem, 16, ref p.Unit4D_16, 1L);
+                    SpendTier(ref rem, 4, ref p.Unit4D_4, 2L);
+                }
+
+                p.ShieldLabel = string.Format("Cân Bằng Tam Tài ({0:N0}đ): Lô 27k→96k + Đề 1k→96k + Đòn bẩy 3D/4D", budget);
+            }
+
+            p.Cost27_3D = 27L * p.Unit3D_27;
+            p.Cost3D_12 = 12L * p.Unit3D_12;
+            p.Cost81_4D = 81L * p.Unit4D_81;
+            p.Cost4D_36 = 36L * p.Unit4D_36;
+            p.Cost4D_16 = 16L * p.Unit4D_16;
+            p.Cost4D_4 = 4L * p.Unit4D_4;
+            p.Cost4D_small = p.Cost4D_36 + p.Cost4D_16 + p.Cost4D_4;
+            p.CostDonBay = p.Cost27_3D + p.Cost81_4D;
+            p.Cost3D4DTotal = p.Cost27_3D + p.Cost3D_12 + p.Cost81_4D + p.Cost4D_small;
+            p.TotalAllocated = p.CostLotto + p.CostDe + p.Cost3D4DTotal;
+            return p;
+        }
+
         public static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -243,34 +501,50 @@ namespace TidsTheory
             }
 
             long budget = 500000;
+            bool budgetParsed = false;
+            string allocMode = "classic";
             for (int i = 0; i < args.Length; i++)
             {
-                string cleanArg = args[i].Replace("[", "").Replace("]", "").Replace(".", "").Replace(",", "").Trim().ToLower();
-                if (cleanArg.EndsWith("k"))
+                string rawClean = args[i].Replace("[", "").Replace("]", "").Replace(",", "").Trim().ToLower();
+                if (rawClean == "breakeven" || rawClean == "be" || rawClean == "hoa" || rawClean == "khien" || rawClean == "shield" || rawClean == "hoa100")
                 {
-                    long kVal;
-                    if (long.TryParse(cleanArg.Substring(0, cleanArg.Length - 1), out kVal))
+                    allocMode = "breakeven";
+                    continue;
+                }
+                if (rawClean == "classic" || rawClean == "tamtai" || rawClean == "canbang")
+                {
+                    allocMode = "classic";
+                    continue;
+                }
+                if (budgetParsed) continue;
+
+                if (rawClean.EndsWith("k"))
+                {
+                    double kVal;
+                    if (double.TryParse(rawClean.Substring(0, rawClean.Length - 1).Replace(".", ""), NumberStyles.Any, CultureInfo.InvariantCulture, out kVal))
                     {
-                        budget = kVal * 1000;
-                        break;
+                        budget = (long)Math.Round(kVal * 1000.0);
+                        budgetParsed = true;
+                        continue;
                     }
                 }
-                int suffixLen = cleanArg.EndsWith("tr") ? 2 : (cleanArg.EndsWith("m") ? 1 : 0);
+                int suffixLen = rawClean.EndsWith("tr") ? 2 : (rawClean.EndsWith("m") ? 1 : 0);
                 if (suffixLen > 0)
                 {
                     double mVal;
-                    if (double.TryParse(cleanArg.Substring(0, cleanArg.Length - suffixLen), out mVal))
+                    if (double.TryParse(rawClean.Substring(0, rawClean.Length - suffixLen), NumberStyles.Any, CultureInfo.InvariantCulture, out mVal))
                     {
-                        budget = (long)(mVal * 1000000);
-                        break;
+                        budget = (long)Math.Round(mVal * 1000000.0);
+                        budgetParsed = true;
+                        continue;
                     }
                 }
                 long val;
-                if (long.TryParse(cleanArg, out val) && val > 0)
+                if (long.TryParse(rawClean.Replace(".", ""), out val) && val > 0)
                 {
                     if (val < 1000) val *= 1000;
                     budget = val;
-                    break;
+                    budgetParsed = true;
                 }
             }
 
@@ -300,7 +574,7 @@ namespace TidsTheory
             }
             else if (command == "portfolio")
             {
-                RunPortfolioOnly(records, budget);
+                RunPortfolioOnly(records, budget, allocMode);
             }
             else if (command == "qcitest" || command == "test-qci")
             {
@@ -381,7 +655,7 @@ namespace TidsTheory
             }
             else if (command == "sheet" || command == "table" || command == "excel")
             {
-                RunSheetExport(records, budget);
+                RunSheetExport(records, budget, allocMode);
             }
             else if (command == "test24" || command == "audit24" || command == "test-all" || command == "all24")
             {
@@ -398,7 +672,7 @@ namespace TidsTheory
             }
             else
             {
-                RunPredict(records, budget);
+                RunPredict(records, budget, allocMode);
             }
         }
 
@@ -524,7 +798,7 @@ namespace TidsTheory
             Console.WriteLine("=========================================================================");
         }
 
-        public static void RunPredict(List<LotteryRecord> records, long budget = 500000)
+        public static void RunPredict(List<LotteryRecord> records, long budget = 500000, string mode = "classic")
         {
             int n = records.Count;
             var last = records[n - 1];
@@ -594,10 +868,10 @@ namespace TidsTheory
             Console.WriteLine("-----------------------------------------------------------------------------------------");
             Console.WriteLine("PHẦN 4: CHIẾN LƯỢC TÀI CHÍNH ĐỊNH LƯỢNG & TỐI ƯU DANH MỤC TỰ CÂN BẰNG (KELLY PORTFOLIO)");
             Console.WriteLine("-----------------------------------------------------------------------------------------");
-            PrintDynamicSelfFundingPortfolio(records, unifiedEnergies, budget);
+            PrintDynamicSelfFundingPortfolio(records, unifiedEnergies, budget, mode);
         }
 
-        public static void RunPortfolioOnly(List<LotteryRecord> records, long budget = 500000)
+        public static void RunPortfolioOnly(List<LotteryRecord> records, long budget = 500000, string mode = "classic")
         {
             int n = records.Count;
             var last = records[n - 1];
@@ -610,7 +884,7 @@ namespace TidsTheory
 
             var marginal1D = Compute1DMarginals(records);
             var unifiedEnergies = ComputeUnifiedPotentials2D(records, marginal1D);
-            PrintDynamicSelfFundingPortfolio(records, unifiedEnergies, budget);
+            PrintDynamicSelfFundingPortfolio(records, unifiedEnergies, budget, mode);
         }
 
         public static Marginal1DResult Compute1DMarginals(List<LotteryRecord> records)
@@ -1474,13 +1748,13 @@ namespace TidsTheory
             }
 
             Console.WriteLine(string.Format("{0,-32} | {1,4} | {2,8} | {3,8} | {4,9}",
-                "Cấu Hình Dàn Đề", "Size", "Số Ăn", "Tỷ Lệ %", "ROI (1:99)"));
+                "Cấu Hình Dàn Đề", "Size", "Số Ăn", "Tỷ Lệ %", "ROI (1:96)"));
             Console.WriteLine(new string('-', 75));
 
             Action<string, int, int> printRow = (name, size, hits) =>
             {
                 double wr = hits * 100.0 / testDays;
-                double roi = (hits * 99.0 - testDays * size) / (testDays * size) * 100.0;
+                double roi = (hits * 96.0 - testDays * size) / (testDays * size) * 100.0;
                 string sRoi = (roi >= 0 ? "+" : "") + roi.ToString("F2") + "%";
                 Console.WriteLine(string.Format("{0,-32} | {1,4} | {2,4}/{3,-3} | {4,7:F1}% | {5,9}",
                     name, size, hits, testDays, wr, sRoi));
@@ -2403,14 +2677,21 @@ namespace TidsTheory
             return ComputeUnifiedLottoPotentials(records, out W).Select(x => x.State).ToList();
         }
 
-        public static void PrintDynamicSelfFundingPortfolio(List<LotteryRecord> records, List<StateEnergy> unifiedEnergies, long budget)
+        public static void PrintDynamicSelfFundingPortfolio(List<LotteryRecord> records, List<StateEnergy> unifiedEnergies, long budget, string mode = "classic")
         {
-            if (budget < 300000)
+            if (budget < MIN_BUDGET)
             {
-                Console.WriteLine(">> [LƯU Ý ĐỊNH CHUẨN VỐN]: Ngân sách tối thiểu để vận hành đầy đủ 3 trục bảo vệ Markowitz & Kelly là 300.000 VNĐ.");
-                Console.WriteLine("   Hệ thống tự động điều chỉnh số vốn ngày về ngưỡng chuẩn tối thiểu: 300.000 VNĐ.");
+                Console.WriteLine(">> [LƯU Ý ĐỊNH CHUẨN VỐN]: Ngân sách tối thiểu là 200.000 VNĐ (Phạm vi cơ động: 200.000 - 2.000.000 VNĐ).");
+                Console.WriteLine("   Hệ thống tự động điều chỉnh số vốn ngày về: 200.000 VNĐ.");
                 Console.WriteLine();
-                budget = 300000;
+                budget = MIN_BUDGET;
+            }
+            else if (budget > MAX_BUDGET)
+            {
+                Console.WriteLine(">> [LƯU Ý ĐỊNH CHUẨN VỐN]: Ngân sách tối đa cấu hình là 2.000.000 VNĐ (Phạm vi cơ động: 200.000 - 2.000.000 VNĐ).");
+                Console.WriteLine("   Hệ thống tự động điều chỉnh số vốn ngày về: 2.000.000 VNĐ.");
+                Console.WriteLine();
+                budget = MAX_BUDGET;
             }
 
             double[,] W_portfolio;
@@ -2462,91 +2743,30 @@ namespace TidsTheory
             Compute4D_QuantumOptimal(records, out bt4D, out dan4D_4, out dan4D_16, out dan4D_36, out dan4D_81, regime, z5Pred, unifiedEnergies);
             dan4D_81 = dan4D_81.OrderBy(x => x).ToList();
 
-            // 1. TRỤ CỘT ĐÒN BẨY BẮT BUỘC HÀNG NGÀY: 27s 3D & 81s 4D (SAFETY LOCK CHỈ Ở CHAOS SAU NÂNG CẤP REGIME-ADAPTIVE)
-            long cost27_3D = 27 * 1000;
-            bool is4DLocked = (regime.Regime == MarketRegimeType.Chaos);
-            long cost81_4D = is4DLocked ? 0 : 81 * 1000;
-            long costDonBay = cost27_3D + cost81_4D;
+            // PHÂN BỔ VỐN ĐỒNG BỘ TỪ ENGINE (Cân Bằng Tam Tài hoặc Khiên Hòa 100% + Săn 3D/4D)
+            var plan = ComputePortfolioAllocation(budget, mode, regime.Regime, dan65Rim.Count);
+            int stPts1 = plan.StPts1;
+            int stPts2 = plan.StPts2;
+            int lotPts = plan.LotPts;
+            long costStLo = plan.CostStLo;
+            long costLotLo = plan.CostLotLo;
+            long c42 = plan.C42;
+            long c65_hedge = plan.C65;
+            long c27_extra = plan.C27;
+            long costE42 = plan.CostE42;
+            long costE65_hedge = plan.CostE65;
+            long costE27_extra = plan.CostE27;
+            long cost27_3D = plan.Cost27_3D;
+            long cost81_4D = plan.Cost81_4D;
+            long cost3D_12 = plan.Cost3D_12;
+            long cost4D_small = plan.Cost4D_small;
+            long totalAllocated = plan.TotalAllocated;
 
-            // 2. CẮT BỎ HOÀN TOÀN CÁC DÀN TIÊU HAO VỐN: XIÊN, E1, E4
-            long costXien = 0;
-
-            // 3. TAM THỦ LÔ (100% SỐ NGUYÊN ĐIỂM)
-            long costPerPoint = 27000;
-            int budgetMult = (int)Math.Max(1, Math.Round((double)budget / 500000.0));
-            int stPts1 = 3 * budgetMult;
-            int stPts2 = 3 * budgetMult;
-            int lotPts = 1 * budgetMult;
-            if (regime.Regime == MarketRegimeType.Peak) { stPts1 = 3 * budgetMult; stPts2 = 3 * budgetMult; lotPts = 1 * budgetMult; }
-            else if (regime.Regime == MarketRegimeType.Convergent) { stPts1 = 3 * budgetMult; stPts2 = 2 * budgetMult; lotPts = 1 * budgetMult; }
-            else if (regime.Regime == MarketRegimeType.Coiling) { stPts1 = 2 * budgetMult; stPts2 = 2 * budgetMult; lotPts = 1 * budgetMult; }
-            else if (regime.Regime == MarketRegimeType.Chaos) { stPts1 = 1 * budgetMult; stPts2 = 1 * budgetMult; lotPts = 1 * budgetMult; }
-            else /* Steady */ { stPts1 = 2 * budgetMult; stPts2 = 2 * budgetMult; lotPts = 2 * budgetMult; }
-
-            long costStLo = (stPts1 + stPts2) * costPerPoint;
-            long costLotLo = lotPts * costPerPoint;
-            long costLotto = costStLo + costLotLo;
-
-            long c42 = 3000 * budgetMult;
-            long costE42 = 42 * c42;
-            long c65_hedge = 1000 * budgetMult;
-            long costE65_hedge = dan65Rim.Count * c65_hedge;
-            long c27_extra = 0;
-            long costE27_extra = 0;
-            long costDe = 0;
-
-            if (regime.Regime == MarketRegimeType.Peak)
-            {
-                c27_extra = 1000 * budgetMult;
-                costE27_extra = 12 * c27_extra;
-                costDe = costE42 + costE65_hedge + costE27_extra;
-            }
-            else if (regime.Regime == MarketRegimeType.Convergent || regime.Regime == MarketRegimeType.Coiling)
-            {
-                c42 = 3000 * budgetMult;
-                c65_hedge = 3000 * budgetMult;
-                costE42 = 42 * c42;
-                costE65_hedge = dan65Rim.Count * c65_hedge;
-                costDe = costE42 + costE65_hedge;
-            }
-            else if (regime.Regime == MarketRegimeType.Steady)
-            {
-                c42 = 3000 * budgetMult;
-                c65_hedge = 1000 * budgetMult;
-                costE42 = 42 * c42;
-                costE65_hedge = dan65Rim.Count * c65_hedge;
-                costDe = costE42 + costE65_hedge;
-            }
-            else // Chaos
-            {
-                c42 = 2000 * budgetMult;
-                c65_hedge = 2000 * budgetMult;
-                costE42 = 42 * c42;
-                costE65_hedge = dan65Rim.Count * c65_hedge;
-                costDe = costE42 + costE65_hedge;
-            }
-
-            // 5. DÀN BỔ SUNG 3D/4D (CHỈ KÍCH HOẠT KHI PEAK/CONVERGENT)
-            long cost3D_12 = 0;
-            long cost4D_small = 0;
-            if (regime.Regime == MarketRegimeType.Peak)
-            {
-                cost3D_12 = 12 * 2000 * budgetMult; // 24k
-                cost4D_small = 18 * 1000 * budgetMult; // 18k
-            }
-            else if (regime.Regime == MarketRegimeType.Convergent)
-            {
-                cost3D_12 = 12 * 2000 * budgetMult; // 24k
-                cost4D_small = 11000 * budgetMult;  // 11k
-            }
-
-            long totalAllocated = costLotto + costDe + costDonBay + cost3D_12 + cost4D_small;
-
-            Console.WriteLine(string.Format(">> TỔNG NGÂN SÁCH ĐẦU TƯ TRONG NGÀY: {0:N0} VNĐ", totalAllocated));
+            Console.WriteLine(string.Format(">> CHẾ ĐỘ PHÂN BỔ: [{0}] | {1}", plan.ModeLabel.ToUpper(), plan.ShieldLabel));
+            Console.WriteLine(string.Format(">> TỔNG NGÂN SÁCH ĐẦU TƯ TRONG NGÀY: {0:N0} VNĐ (Ngân sách mục tiêu: {1:N0} VNĐ | Tỷ lệ thưởng thống nhất: Lô 27k→96k, Đề 1k→96k)", totalAllocated, budget));
             if (regime.Regime == MarketRegimeType.Peak)
             {
                 Console.WriteLine(">> [TRẠNG THÁI: 🟢 THÁI HÒA (PEAK) - ĐẠI THỪA XUẤT TRẬN TẤN CÔNG ĐÒN BẨY]");
-                Console.WriteLine("   ! Khẩu quyết: Sóng cộng hưởng cực đại, xác suất bảo toàn vốn nội ngày >= 90.24%!");
             }
             else if (regime.Regime == MarketRegimeType.Convergent)
             {
@@ -2579,34 +2799,35 @@ namespace TidsTheory
             Console.WriteLine("   * [LƯU Ý KHÓA CỨNG]: Duy trì trần tối đa Dàn 65s (E42 + 23s biên) để bảo toàn vốn tuyệt đối.");
             Console.WriteLine();
 
-            Console.WriteLine("3. TRỤC 3: THIÊN THỜI (TRỤ CỘT ĐÒN BẨY BẮT BUỘC HÀNG NGÀY 27s 3D & 81s 4D):");
-            Console.WriteLine(string.Format("   * DÀN 27 SỐ 3D (Dual-Mode CRT Z5∩Z3):   27 vé x 1.000 đ = {0:N0} VNĐ (Ăn 1:960, Thu về 960k)", cost27_3D));
+            Console.WriteLine("3. TRỤC 3: THIÊN THỜI (ĐÒN BẨY SĂN 3D & 4D THEO THỜI KHÍ):");
+            Console.WriteLine(string.Format("   * DÀN 27 SỐ 3D (Dual-Mode CRT Z5∩Z3):   27 vé x {0:N0} đ = {1:N0} VNĐ (Ăn 1:960)", plan.Unit3D_27, cost27_3D));
             Console.WriteLine(string.Format("     [27 số 3D: {0}]", string.Join(", ", dan3D_27)));
             if (cost81_4D > 0)
             {
-                Console.WriteLine(string.Format("   * DÀN 81 SỐ 4D (Regime-Adaptive Z5∩Z3): 81 vé x 1.000 đ = {0:N0} VNĐ (Ăn 1:8,880, Thu về 8.88 triệu)", cost81_4D));
+                Console.WriteLine(string.Format("   * DÀN 81 SỐ 4D (Regime-Adaptive Z5∩Z3): 81 vé x {0:N0} đ = {1:N0} VNĐ (Ăn 1:8,880)", plan.Unit4D_81, cost81_4D));
                 Console.WriteLine(string.Format("     [81 số 4D tiêu biểu: {0}...]", string.Join(", ", dan4D_81.Take(12))));
             }
             else
             {
-                Console.WriteLine("   * DÀN 81 SỐ 4D: [TẠM DỪNG Ở PHA CHAOS ĐỂ HẠ TẢI BẢO TOÀN VỐN] (Vốn = 0 đ)");
+                Console.WriteLine("   * DÀN 81 SỐ 4D: [KHÔNG BẬT 81s Ở MỨC VỐN/PHA NÀY - ƯU TIÊN DÀN GỌN HOẶC 3D] (Vốn = 0 đ)");
             }
             if (cost3D_12 > 0)
-            {
-                Console.WriteLine(string.Format("   * Dàn 3D 12s Tinh Tuyển (Bổ sung):      12 vé x 2.000 đ = {0:N0} VNĐ", cost3D_12));
-            }
+                Console.WriteLine(string.Format("   * Dàn 3D 12s Tinh Tuyển (Bổ sung):      12 vé x {0:N0} đ = {1:N0} VNĐ", plan.Unit3D_12, cost3D_12));
+            if (plan.Cost4D_36 > 0)
+                Console.WriteLine(string.Format("   * Dàn 4D 36s Cân Bằng (Bổ sung):        36 vé x {0:N0} đ = {1:N0} VNĐ", plan.Unit4D_36, plan.Cost4D_36));
+            if (plan.Cost4D_16 > 0)
+                Console.WriteLine(string.Format("   * Dàn 4D 16s Trọng Tâm (Bổ sung):       16 vé x {0:N0} đ = {1:N0} VNĐ", plan.Unit4D_16, plan.Cost4D_16));
+            if (plan.Cost4D_4 > 0)
+                Console.WriteLine(string.Format("   * Tứ Thủ 4D Tinh Hoa 4s (Bổ sung):      4 vé x {0:N0} đ = {1:N0} VNĐ", plan.Unit4D_4, plan.Cost4D_4));
             Console.WriteLine("-----------------------------------------------------------------------------------------");
 
-            long payout1Lo = stPts1 * 99000;
-            long payoutDe42 = c42 * 99;
+            long payout1Lo = stPts1 * LOTTO_PAYOUT_PER_PT;
+            long payoutDe42 = c42 * 96L;
 
-            Console.WriteLine(">> MA TRẬN KỊCH BẢN THU HOÀN VỐN (XÁC SUẤT BẢO TOÀN VỐN >= 90%):");
-            Console.WriteLine(string.Format(" * Kịch bản 1: Nổ 1 STL ({0}đ):       Thu {1:N0} VNĐ => Thu hồi {2:F1}% tổng vốn ngày", stPts1, payout1Lo, (double)payout1Lo * 100.0 / totalAllocated));
-            Console.WriteLine(string.Format(" * Kịch bản 2: Nổ Đề E42 ({0:N0}đ):     Thu {1:N0} VNĐ => Thu hồi {2:F1}% tổng vốn ngày", c42, payoutDe42, (double)payoutDe42 * 100.0 / totalAllocated));
-            Console.WriteLine(string.Format(" * Kịch bản 3: Nổ CẢ LÔ VÀ ĐỀ:         Thu {0:N0} VNĐ => LÃI RÒNG {1:+0;-0;0} VNĐ", payout1Lo + payoutDe42, (payout1Lo + payoutDe42) - totalAllocated));
-            Console.WriteLine(string.Format(" * Kịch bản 4: NỔ 27s 3D:              Thu 960.000 VNĐ => LÃI RÒNG {0:+0;-0;0} VNĐ (Bù vốn 2 ngày)", 960000 - totalAllocated));
-            if (cost81_4D > 0)
-                Console.WriteLine(string.Format(" * Kịch bản 5: NỔ 81s 4D:              Thu 8.880.000 VNĐ => SIÊU LỢI NHUẬN {0:+0;-0;0} VNĐ", 8880000 - totalAllocated));
+            Console.WriteLine(">> TÓM TẮT TỶ LỆ THƯỞNG CHUẨN TOÀN HỆ THỐNG (LÔ 27K→96K | ĐỀ 1K→96K):");
+            Console.WriteLine(string.Format(" * Đề E42 ({0:N0}đ/số) -> Thu {1:N0} VNĐ ({2:F1}% vốn ngày) | Đề Vỏ E65 ({3:N0}đ/số) -> Thu {4:N0} VNĐ", c42, payoutDe42, totalAllocated > 0 ? (double)payoutDe42 * 100.0 / totalAllocated : 0, c65_hedge, c65_hedge * 96L));
+            if (stPts1 > 0)
+                Console.WriteLine(string.Format(" * Lô STL ({0}đ/con) -> Thu {1:N0} VNĐ/nháy | Nổ 3D 27s -> Thu {2:N0} VNĐ | Nổ 4D 81s -> Thu {3:N0} VNĐ", stPts1, payout1Lo, Math.Max(1000L, plan.Unit3D_27) * 960L, Math.Max(1000L, plan.Unit4D_81) * 8880L));
             Console.WriteLine("=========================================================================================");
         }
 
@@ -2623,12 +2844,13 @@ namespace TidsTheory
             public string Note;
         }
 
-        public static void RunSheetExport(List<LotteryRecord> records, long budget = 500000)
+        public static void RunSheetExport(List<LotteryRecord> records, long budget = 500000, string mode = "classic")
         {
             int n = records.Count;
             var last = records[n - 1];
 
-            if (budget < 300000) budget = 300000;
+            if (budget < MIN_BUDGET) budget = MIN_BUDGET;
+            if (budget > MAX_BUDGET) budget = MAX_BUDGET;
 
             var marginal1D = Compute1DMarginals(records);
             var lotto1D = Compute1DLottoMarginals(records);
@@ -2719,96 +2941,34 @@ namespace TidsTheory
 
 
 
-            // 1. TRỤ CỘT ĐÒN BẨY BẮT BUỘC HÀNG NGÀY: 27s 3D & 81s 4D (SAFETY LOCK CHỈ Ở CHAOS SAU NÂNG CẤP REGIME-ADAPTIVE)
-            long cost27_3D = 27 * 1000;
-            bool is4DLocked = (regime.Regime == MarketRegimeType.Chaos);
-            long cost81_4D = is4DLocked ? 0 : 81 * 1000;
-            long costDonBay = cost27_3D + cost81_4D;
-
-            // 2. CẮT BỎ HOÀN TOÀN CÁC DÀN TIÊU HAO VỐN: XIÊN, E1, E4
-            long costXien = 0;
-
-            // 3. TAM THỦ LÔ (100% SỐ NGUYÊN ĐIỂM)
-            long costPerPoint = 27000;
-            int budgetMult = (int)Math.Max(1, Math.Round((double)budget / 500000.0));
-            int stPts1 = 3 * budgetMult;
-            int stPts2 = 3 * budgetMult;
-            int lotPts = 1 * budgetMult;
-            if (regime.Regime == MarketRegimeType.Peak) { stPts1 = 3 * budgetMult; stPts2 = 3 * budgetMult; lotPts = 1 * budgetMult; }
-            else if (regime.Regime == MarketRegimeType.Convergent) { stPts1 = 3 * budgetMult; stPts2 = 2 * budgetMult; lotPts = 1 * budgetMult; }
-            else if (regime.Regime == MarketRegimeType.Coiling) { stPts1 = 2 * budgetMult; stPts2 = 2 * budgetMult; lotPts = 1 * budgetMult; }
-            else if (regime.Regime == MarketRegimeType.Chaos) { stPts1 = 1 * budgetMult; stPts2 = 1 * budgetMult; lotPts = 1 * budgetMult; }
-            else /* Steady */ { stPts1 = 2 * budgetMult; stPts2 = 2 * budgetMult; lotPts = 2 * budgetMult; }
-
-            long costStLo = (stPts1 + stPts2) * costPerPoint;
-            long costLotLo = lotPts * costPerPoint;
-            long costLotto = costStLo + costLotLo;
-
-            // 4. ĐỀ 2D (KHÓA CỨNG TRẦN E65 - 100% SỐ NGUYÊN NGHÌN ĐỒNG)
-            long c42 = 3000 * budgetMult;
-            long costE42 = 42 * c42;
-            long c65_hedge = 1000 * budgetMult;
-            long costE65_hedge = 23 * c65_hedge;
-            long c27_extra = 0;
-            long costE27_extra = 0;
-            long costDe = 0;
-
-            if (regime.Regime == MarketRegimeType.Peak)
-            {
-                c27_extra = 1000 * budgetMult;
-                costE27_extra = 12 * c27_extra;
-                costDe = costE42 + costE65_hedge + costE27_extra; // 161k
-            }
-            else if (regime.Regime == MarketRegimeType.Convergent || regime.Regime == MarketRegimeType.Coiling)
-            {
-                c42 = 3000 * budgetMult;
-                c65_hedge = 3000 * budgetMult;
-                costDe = 65 * c65_hedge; // 195k phẳng
-                costE42 = 42 * c42;
-                costE65_hedge = 23 * c65_hedge;
-            }
-            else if (regime.Regime == MarketRegimeType.Steady)
-            {
-                c42 = 3000 * budgetMult;
-                c65_hedge = 1000 * budgetMult;
-                costDe = costE42 + costE65_hedge; // 149k
-            }
-            else // Chaos
-            {
-                c42 = 2000 * budgetMult;
-                c65_hedge = 2000 * budgetMult;
-                costDe = 65 * c65_hedge; // 130k phẳng
-                costE42 = 42 * c42;
-                costE65_hedge = 23 * c65_hedge;
-            }
-
-            // 5. DÀN BỔ SUNG 3D/4D (CHỈ KÍCH HOẠT KHI PEAK/CONVERGENT)
-            long cost3D_12 = 0;
-            long cost4D_small = 0;
-            if (regime.Regime == MarketRegimeType.Peak)
-            {
-                cost3D_12 = 12 * 2000 * budgetMult; // 24k
-                cost4D_small = 18 * 1000 * budgetMult; // 18k
-            }
-            else if (regime.Regime == MarketRegimeType.Convergent)
-            {
-                cost3D_12 = 12 * 2000 * budgetMult; // 24k
-                cost4D_small = 11000 * budgetMult;  // 11k
-            }
-
-            long totalAllocated = costLotto + costDe + costDonBay + cost3D_12 + cost4D_small;
+            var plan = ComputePortfolioAllocation(budget, mode, regime.Regime, dan65Rim.Count);
+            int stPts1 = plan.StPts1;
+            int stPts2 = plan.StPts2;
+            int lotPts = plan.LotPts;
+            long costStLo = plan.CostStLo;
+            long costLotLo = plan.CostLotLo;
+            long c42 = plan.C42;
+            long costE42 = plan.CostE42;
+            long c65_hedge = plan.C65;
+            long costE65_hedge = plan.CostE65;
+            long c27_extra = plan.C27;
+            long costE27_extra = plan.CostE27;
+            long cost27_3D = plan.Cost27_3D;
+            long cost81_4D = plan.Cost81_4D;
+            long cost3D_12 = plan.Cost3D_12;
+            long totalAllocated = plan.TotalAllocated;
 
             var rows = new List<SheetRow>();
             int idx = 1;
 
             // 1. Song Thủ Lô
-            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 1: Địa Lợi (+EV)", Category = "Song Thủ Lô (STL)", Quantity = 2, NumberList = string.Format("{0}, {1}", btLo.ToString("D2"), stLo.ToString("D2")), Unit = "Điểm/số", BetPerUnit = stPts1, TotalBet = costStLo, Note = string.Format("Động cơ +EV: Con 1 ({0}đ), Con 2 ({1}đ)", stPts1, stPts2) });
+            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 1: Địa Lợi (+EV)", Category = "Song Thủ Lô (STL)", Quantity = 2, NumberList = string.Format("{0}, {1}", btLo.ToString("D2"), stLo.ToString("D2")), Unit = "Điểm/số", BetPerUnit = stPts1, TotalBet = costStLo, Note = (costStLo > 0 ? string.Format("Động cơ +EV: Con 1 ({0}đ), Con 2 ({1}đ) | 27k→96k", stPts1, stPts2) : "Tắt để dồn vốn cho Khiên Hòa 100% + Săn 3D/4D") });
 
             // 2. Bạch Thủ Lô
             rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 1: Địa Lợi (+EV)", Category = "Bạch Thủ Lô (BTL)", Quantity = 1, NumberList = btLo.ToString("D2"), Unit = "Điểm/số", BetPerUnit = 0, TotalBet = 0, Note = "Đã nằm trong cặp Song Thủ Lô (Vốn = 0)" });
 
             // 3. Lô Lót Tam Thủ
-            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 2: Nhân Hòa (Hộ thân)", Category = "Lô Lót Tam Thủ", Quantity = 1, NumberList = tuThu3.ToString("D2"), Unit = "Điểm/số", BetPerUnit = lotPts, TotalBet = costLotLo, Note = string.Format("Lót bảo hiểm danh mục ({0} điểm)", lotPts) });
+            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 2: Nhân Hòa (Hộ thân)", Category = "Lô Lót Tam Thủ", Quantity = 1, NumberList = tuThu3.ToString("D2"), Unit = "Điểm/số", BetPerUnit = lotPts, TotalBet = costLotLo, Note = (costLotLo > 0 ? string.Format("Lót bảo hiểm danh mục ({0} điểm)", lotPts) : "Tắt để dồn vốn cho Khiên Hòa 100% (Vốn = 0 đ)") });
 
             // 4. Trọn Bộ Tam Thủ Lô
             rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 2: Nhân Hòa (Hộ thân)", Category = "Trọn Bộ Tam Thủ Lô", Quantity = 3, NumberList = string.Join(", ", tamThuLoList.Select(x => x.ToString("D2"))), Unit = "Điểm/số", BetPerUnit = 0, TotalBet = 0, Note = "Hệ 3 số bảo vệ (Đã phân bổ ở STL + Lót)" });
@@ -2861,28 +3021,28 @@ namespace TidsTheory
             rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 2: Nhân Hòa (Hộ thân)", Category = "Lưỡng Nghi Đồng Quy (E2)", Quantity = 2, NumberList = string.Join(", ", dan2), Unit = "VNĐ/số", BetPerUnit = 0, TotalBet = 0, Note = "Dự phòng (Vốn = 0 đ)" });
 
             // 17. Dàn 3 Càng Tinh Tuyển 12 số (3D)
-            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Dàn 3 Càng Tinh Tuyển 12 số (3D)", Quantity = 12, NumberList = string.Join(", ", dan3D_12), Unit = "VNĐ/vé", BetPerUnit = (cost3D_12 > 0 ? (cost3D_12 / 12) : 0), TotalBet = cost3D_12, Note = (cost3D_12 > 0 ? "Bổ sung tấn công theo thời khí Peak/Convergent" : "Tắt dàn nhỏ ở Coiling/Chaos (Vốn = 0 đ)") });
+            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Dàn 3 Càng Tinh Tuyển 12 số (3D)", Quantity = 12, NumberList = string.Join(", ", dan3D_12), Unit = "VNĐ/vé", BetPerUnit = plan.Unit3D_12, TotalBet = cost3D_12, Note = (cost3D_12 > 0 ? string.Format("Bổ sung săn 3D tinh tuyển ({0:N0} đ/vé)", plan.Unit3D_12) : "Tắt/Dự phòng (Vốn = 0 đ)") });
 
             // 18. Bạch Thủ 3 Càng (3D)
             rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Bạch Thủ 3 Càng (3D)", Quantity = 1, NumberList = bt3D, Unit = "VNĐ/vé", BetPerUnit = 0, TotalBet = 0, Note = "Đã gộp vào Dàn 27 số (Vốn = 0 đ)" });
 
-            // 19. Dàn 3 Càng Phổ 27 số (3D) - TRỤ CỘT BẮT BUỘC HÀNG NGÀY
-            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Dàn 3 Càng Phổ 27 số (3D)", Quantity = 27, NumberList = string.Join(", ", dan3D_27), Unit = "VNĐ/vé", BetPerUnit = 1000, TotalBet = cost27_3D, Note = "Trụ cột đòn bẩy thường trực ăn 1:960 (27k/ngày)" });
+            // 19. Dàn 3 Càng Phổ 27 số (3D)
+            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Dàn 3 Càng Phổ 27 số (3D)", Quantity = 27, NumberList = string.Join(", ", dan3D_27), Unit = "VNĐ/vé", BetPerUnit = plan.Unit3D_27, TotalBet = cost27_3D, Note = (cost27_3D > 0 ? string.Format("Trụ cột đòn bẩy 3D ăn 1:960 ({0:N0} đ/vé)", plan.Unit3D_27) : "Không đủ dư vốn cho 27s 3D (Vốn = 0 đ)") });
 
             // 20. Bạch Thủ 4 Càng (4D)
             rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Bạch Thủ 4 Càng (4D)", Quantity = 1, NumberList = bt4D, Unit = "VNĐ/vé", BetPerUnit = 0, TotalBet = 0, Note = "Dự phòng siêu đòn bẩy ăn 1:8,880 (Vốn = 0 đ)" });
 
             // 21. Tứ Thủ 4 Càng (4D)
-            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Tứ Thủ 4 Càng (4D)", Quantity = 4, NumberList = string.Join(", ", dan4D_4), Unit = "VNĐ/vé", BetPerUnit = 0, TotalBet = 0, Note = "4D Tứ Thủ tinh hoa 4 số (Vốn = 0 đ)" });
+            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Tứ Thủ 4 Càng (4D)", Quantity = 4, NumberList = string.Join(", ", dan4D_4), Unit = "VNĐ/vé", BetPerUnit = plan.Unit4D_4, TotalBet = plan.Cost4D_4, Note = (plan.Cost4D_4 > 0 ? string.Format("4D Tứ Thủ tinh hoa ({0:N0} đ/vé)", plan.Unit4D_4) : "4D Tứ Thủ dự phòng (Vốn = 0 đ)") });
 
             // 22. Dàn 4 Càng Trọng Tâm 16 số (4D)
-            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Dàn 4 Càng Trọng Tâm 16 số (4D)", Quantity = 16, NumberList = string.Join(", ", dan4D_16), Unit = "VNĐ/vé", BetPerUnit = 0, TotalBet = 0, Note = "Tổ hợp 2x2 Càng x E4 Trọng tâm (Vốn = 0 đ)" });
+            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Dàn 4 Càng Trọng Tâm 16 số (4D)", Quantity = 16, NumberList = string.Join(", ", dan4D_16), Unit = "VNĐ/vé", BetPerUnit = plan.Unit4D_16, TotalBet = plan.Cost4D_16, Note = (plan.Cost4D_16 > 0 ? string.Format("4D Trọng tâm 16s ({0:N0} đ/vé)", plan.Unit4D_16) : "Tổ hợp 2x2 Càng x E4 Trọng tâm (Vốn = 0 đ)") });
 
             // 23. Dàn 4 Càng Cân Bằng 36 số (4D)
-            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Dàn 4 Càng Cân Bằng 36 số (4D)", Quantity = 36, NumberList = string.Join(", ", dan4D_36), Unit = "VNĐ/vé", BetPerUnit = 0, TotalBet = 0, Note = "Tổ hợp 2x2 Càng x E9 Cân bằng (Vốn = 0 đ)" });
+            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Dàn 4 Càng Cân Bằng 36 số (4D)", Quantity = 36, NumberList = string.Join(", ", dan4D_36), Unit = "VNĐ/vé", BetPerUnit = plan.Unit4D_36, TotalBet = plan.Cost4D_36, Note = (plan.Cost4D_36 > 0 ? string.Format("4D Cân Bằng 36s ({0:N0} đ/vé)", plan.Unit4D_36) : "Tổ hợp 2x2 Càng x E9 Cân bằng (Vốn = 0 đ)") });
 
-            // 24. Dàn 4 Càng Mở Rộng 81 số (4D) - TRỤ CỘT BẮT BUỘC HÀNG NGÀY
-            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Dàn 4 Càng Mở Rộng 81 số (4D)", Quantity = 81, NumberList = string.Join(", ", dan4D_81), Unit = "VNĐ/vé", BetPerUnit = (cost81_4D > 0 ? 1000 : 0), TotalBet = cost81_4D, Note = (cost81_4D > 0 ? "Trụ cột siêu đòn bẩy thường trực ăn 1:8,880 (81k/ngày)" : "Tạm dừng ở pha Chaos để bảo toàn vốn (Vốn = 0 đ)") });
+            // 24. Dàn 4 Càng Mở Rộng 81 số (4D)
+            rows.Add(new SheetRow { Stt = idx++, Axis = "Trục 3: Thiên Thời (Đột biến)", Category = "Dàn 4 Càng Mở Rộng 81 số (4D)", Quantity = 81, NumberList = string.Join(", ", dan4D_81), Unit = "VNĐ/vé", BetPerUnit = plan.Unit4D_81, TotalBet = cost81_4D, Note = (cost81_4D > 0 ? string.Format("Trụ cột siêu đòn bẩy 4D ăn 1:8,880 ({0:N0} đ/vé)", plan.Unit4D_81) : "Tắt 81s 4D ở pha Chaos / vốn nhỏ (Vốn = 0 đ)") });
 
             // XUẤT RA FILE DATA TSV VÀ CSV
             var sbTsv = new StringBuilder();
@@ -3803,7 +3963,7 @@ namespace TidsTheory
 
                 // Strategy A (Cố định: STL 2đ = 54k, Lót 1đ = 27k, X2 15k = 96k/ngày)
                 long dayCostA = (2 * 27000) + (2 * 27000) + 15000;
-                long dayRevA = (stlHits * 99000) + (lotHits * 99000) + (doubleSTL ? (long)(15000 * 16.5) : 0);
+                long dayRevA = (stlHits * LOTTO_PAYOUT_PER_PT) + (lotHits * LOTTO_PAYOUT_PER_PT) + (doubleSTL ? (long)(15000 * 16.5) : 0);
                 costA += dayCostA;
                 revA += dayRevA;
 
@@ -3830,7 +3990,7 @@ namespace TidsTheory
                     xienCostB = 15000;
                 }
                 long dayCostB = (2 * stPtsB * 27000) + (2 * lotPtsB * 27000) + xienCostB;
-                long dayRevB = (stlHits * stPtsB * 99000) + (lotHits * lotPtsB * 99000) + (doubleSTL ? (long)(xienCostB * 16.5) : 0);
+                long dayRevB = (stlHits * stPtsB * LOTTO_PAYOUT_PER_PT) + (lotHits * lotPtsB * LOTTO_PAYOUT_PER_PT) + (doubleSTL ? (long)(xienCostB * 16.5) : 0);
                 costB += dayCostB;
                 revB += dayRevB;
             }
@@ -3851,7 +4011,7 @@ namespace TidsTheory
                 double x2WinRate = item.WinX2 * 100.0 / item.Count;
                 
                 long stlCost = item.Count * 2 * 27000;
-                long stlRev = item.HitsSTL * 99000;
+                long stlRev = item.HitsSTL * LOTTO_PAYOUT_PER_PT;
                 double stlRoi = (stlRev - stlCost) * 100.0 / stlCost;
 
                 Console.WriteLine(string.Format("{0,-15} | {1,4} ({2,4:F1}%) | {3,5:F1}% ({4} nháy) | {5,5:F1}% (kép {6,4:F1}%) | {7,5:F1}% (≥2: {8,4:F1}%) | {9,5:F1}% ({10} cặp) | {11:+#,##0.0;-#,##0.0;0.0}%",
@@ -3990,7 +4150,7 @@ namespace TidsTheory
                 cfg.RetainedHits = new int[cfg.Sizes.Length];
             }
 
-            long reward2D = 99000;
+            long reward2D = DE_PAYOUT_PER_1K;
 
             for (int t = startIdx; t < n; t++)
             {
@@ -4362,7 +4522,7 @@ namespace TidsTheory
             Console.WriteLine("1. BẢNG TỔNG HỢP HIỆU NĂNG CÁC DÀN ĐỀ THEO THANG RÚT GỌN 65% (100 KỲ GẦN NHẤT):");
             Console.WriteLine("-------------------------------------------------------------------------------------------------------------------------");
             Console.WriteLine(string.Format(" {0,-26} | {1,-10} | {2,-11} | {3,-12} | {4,-12} | {5,-12} | {6}",
-                "Dàn Đề Thang 65%", "Quy Mô", "Số Kỳ Trúng", "Tỷ Lệ Trúng", "Max Win (Ăn)", "Max Drawdown", "ROI (Tỷ lệ 1:99)"));
+                "Dàn Đề Thang 65%", "Quy Mô", "Số Kỳ Trúng", "Tỷ Lệ Trúng", "Max Win (Ăn)", "Max Drawdown", "ROI (Tỷ lệ 1:96)"));
             Console.WriteLine("-------------------------------------------------------------------------------------------------------------------------");
 
             double p65 = win65 * 100.0 / testDays;
@@ -4372,12 +4532,12 @@ namespace TidsTheory
             double p4 = win4 * 100.0 / testDays;
             double p1 = win1 * 100.0 / testDays;
 
-            double roi65 = (win65 * 99.0 - testDays * 65.0) / (testDays * 65.0) * 100.0;
-            double roi42 = (win42 * 99.0 - testDays * 42.0) / (testDays * 42.0) * 100.0;
-            double roi27 = (win27 * 99.0 - testDays * 27.0) / (testDays * 27.0) * 100.0;
-            double roi18 = (win18 * 99.0 - testDays * 18.0) / (testDays * 18.0) * 100.0;
-            double roi4 = (win4 * 99.0 - testDays * 4.0) / (testDays * 4.0) * 100.0;
-            double roi1 = (win1 * 99.0 - testDays * 1.0) / (testDays * 1.0) * 100.0;
+            double roi65 = (win65 * 96.0 - testDays * 65.0) / (testDays * 65.0) * 100.0;
+            double roi42 = (win42 * 96.0 - testDays * 42.0) / (testDays * 42.0) * 100.0;
+            double roi27 = (win27 * 96.0 - testDays * 27.0) / (testDays * 27.0) * 100.0;
+            double roi18 = (win18 * 96.0 - testDays * 18.0) / (testDays * 18.0) * 100.0;
+            double roi4 = (win4 * 96.0 - testDays * 4.0) / (testDays * 4.0) * 100.0;
+            double roi1 = (win1 * 96.0 - testDays * 1.0) / (testDays * 1.0) * 100.0;
 
             string sRoi65 = (roi65 >= 0 ? "+" : "") + roi65.ToString("F1") + "%";
             string sRoi42 = (roi42 >= 0 ? "+" : "") + roi42.ToString("F1") + "%";
@@ -5325,15 +5485,15 @@ namespace TidsTheory
                 long dailyCost = costLotto + costXien + costDeTotal + cost3D;
 
                 long dailyRev = 0;
-                dailyRev += (loList.Count(x => x == btLo) + loList.Count(x => x == stLo)) * stPts * 99000;
-                dailyRev += (loList.Count(x => x == tuThu3) + loList.Count(x => x == tuThu4)) * lotPts * 99000;
+                dailyRev += (loList.Count(x => x == btLo) + loList.Count(x => x == stLo)) * stPts * LOTTO_PAYOUT_PER_PT;
+                dailyRev += (loList.Count(x => x == tuThu3) + loList.Count(x => x == tuThu4)) * lotPts * LOTTO_PAYOUT_PER_PT;
                 if (winX2_Stl) dailyRev += (long)(costXien * 16.5);
-                if (dan65.Contains(actualDe)) dailyRev += c65 * 99;
-                if (dan42.Contains(actualDe)) dailyRev += c42 * 99;
-                if (dan27.Contains(actualDe)) dailyRev += c27 * 99;
-                if (dan18.Contains(actualDe)) dailyRev += c18 * 99;
-                if (dan4.Contains(actualDe)) dailyRev += c4 * 99;
-                if (actualDe == btDe) dailyRev += c1 * 99;
+                if (dan65.Contains(actualDe)) dailyRev += c65 * 96;
+                if (dan42.Contains(actualDe)) dailyRev += c42 * 96;
+                if (dan27.Contains(actualDe)) dailyRev += c27 * 96;
+                if (dan18.Contains(actualDe)) dailyRev += c18 * 96;
+                if (dan4.Contains(actualDe)) dailyRev += c4 * 96;
+                if (actualDe == btDe) dailyRev += c1 * 96;
                 if (actual3D == bt3D) dailyRev += c3D_bt * 960;
                 else if (dan3D_12.Contains(actual3D)) dailyRev += c3D_base * 960;
 
@@ -5798,15 +5958,15 @@ namespace TidsTheory
 
                 // Tài chính PnL
                 // Tu Thu (A)
-                long revTuThu = (stlHits * 3 + lotHitsTu * 1) * 99000L + (long)(winPairsTu * 5000L * 16.5) + (long)(winTriosTu * 5000L * 65.0) + (winX4 ? 5000L * 250 : 0);
+                long revTuThu = (stlHits * 3 + lotHitsTu * 1) * LOTTO_PAYOUT_PER_PT + (long)(winPairsTu * 5000L * 16.5) + (long)(winTriosTu * 5000L * 65.0) + (winX4 ? 5000L * 250 : 0);
                 pnlTuThuTotal += (revTuThu - costTuThuDaily);
 
                 // Tam Thu (B: 2 STL x 3d + 1 Lot x 1d, 3 X2 x 5k, 1 X3 x 5k)
-                long revTamThu = (stlHits * 3 + lotHitsTam * 1) * 99000L + (long)(winPairsTam * 5000L * 16.5) + (winX3Tam ? 5000L * 65 : 0);
+                long revTamThu = (stlHits * 3 + lotHitsTam * 1) * LOTTO_PAYOUT_PER_PT + (long)(winPairsTam * 5000L * 16.5) + (winX3Tam ? 5000L * 65 : 0);
                 pnlTamThuTotal += (revTamThu - costTamThuDaily);
 
                 // Tam Thu Can Bang (C: 3 con x 3d, 3 X2 x 5k, 1 X3 x 5k)
-                long revTamThuEq = tamHits * 3 * 99000L + (long)(winPairsTam * 5000L * 16.5) + (winX3Tam ? 5000L * 65 : 0);
+                long revTamThuEq = tamHits * 3 * LOTTO_PAYOUT_PER_PT + (long)(winPairsTam * 5000L * 16.5) + (winX3Tam ? 5000L * 65 : 0);
                 pnlTamThuEqualTotal += (revTamThuEq - costTamThuEqualDaily);
             }
 
