@@ -99,17 +99,20 @@
 
   <!-- NAVIGATION TABS -->
   <nav class="max-w-md mx-auto w-full px-3 pt-2.5 pb-1">
-    <div class="grid grid-cols-4 bg-daoDark-800 p-1 rounded-xl border border-gray-800 text-[11px] font-medium text-center gap-1">
-      <button onclick="switchTab('tab-predict')" id="btn-tab-predict" class="py-2 rounded-lg transition-all font-bold bg-daoGold-600 text-white shadow-sm">
+    <div class="grid grid-cols-5 bg-daoDark-800 p-1 rounded-xl border border-gray-800 text-[10px] font-medium text-center gap-0.5">
+      <button onclick="switchTab('tab-predict')" id="btn-tab-predict" class="py-2 px-0.5 rounded-lg transition-all font-bold bg-daoGold-600 text-white shadow-sm whitespace-nowrap">
         🔮 Dự Báo
       </button>
-      <button onclick="switchTab('tab-input')" id="btn-tab-input" class="py-2 rounded-lg transition-all text-gray-400 hover:text-gray-200">
+      <button onclick="switchTab('tab-input')" id="btn-tab-input" class="py-2 px-0.5 rounded-lg transition-all text-gray-400 hover:text-gray-200 whitespace-nowrap">
         📥 Nhập KQ
       </button>
-      <button onclick="switchTab('tab-history')" id="btn-tab-history" class="py-2 rounded-lg transition-all text-gray-400 hover:text-gray-200">
+      <button onclick="switchTab('tab-history')" id="btn-tab-history" class="py-2 px-0.5 rounded-lg transition-all text-gray-400 hover:text-gray-200 whitespace-nowrap">
         📊 Đối Soát
       </button>
-      <button onclick="switchTab('tab-manual')" id="btn-tab-manual" class="py-2 rounded-lg transition-all text-gray-400 hover:text-gray-200">
+      <button onclick="switchTab('tab-strategy')" id="btn-tab-strategy" class="py-2 px-0.5 rounded-lg transition-all text-gray-400 hover:text-gray-200 whitespace-nowrap">
+        📈 Chiến Thuật
+      </button>
+      <button onclick="switchTab('tab-manual')" id="btn-tab-manual" class="py-2 px-0.5 rounded-lg transition-all text-gray-400 hover:text-gray-200 whitespace-nowrap">
         📜 Đạo Dịch
       </button>
     </div>
@@ -125,35 +128,43 @@
 
       <!-- NGÂN SÁCH ĐẦU TƯ & CHẾ ĐỘ PHÂN BỔ -->
       <section class="bg-daoDark-800 rounded-2xl p-3.5 border border-daoGold-600/30 gold-box">
-        <!-- Mode Switcher -->
-        <div class="grid grid-cols-2 gap-1.5 mb-2.5 p-1 bg-daoDark-900/90 rounded-xl border border-gray-800">
-          <button id="mode-classic" onclick="setAllocMode('classic')" class="py-1.5 px-2 rounded-lg text-[11px] font-bold bg-daoGold-600 text-white shadow-sm transition-all flex items-center justify-center gap-1">
-            <span>⚖️ Cân Bằng Tam Tài</span>
+        <!-- Mode Switcher (3 Modes) -->
+        <div class="grid grid-cols-3 gap-1 mb-2.5 p-1 bg-daoDark-900/90 rounded-xl border border-gray-800">
+          <button id="mode-classic" onclick="setAllocMode('classic')" class="py-1.5 px-1.5 rounded-lg text-[10px] font-bold bg-daoGold-600 text-white shadow-sm transition-all flex items-center justify-center gap-1 whitespace-nowrap">
+            <span>⚖️ Tam Tài</span>
           </button>
-          <button id="mode-breakeven" onclick="setAllocMode('breakeven')" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold text-gray-300 hover:text-white transition-all flex items-center justify-center gap-1">
-            <span>🛡️ Khiên Hòa 100% + 3D/4D</span>
+          <button id="mode-breakeven" onclick="setAllocMode('breakeven')" class="py-1.5 px-1.5 rounded-lg text-[10px] font-semibold text-gray-300 hover:text-white transition-all flex items-center justify-center gap-1 whitespace-nowrap">
+            <span>🛡️ Khiên 3D/4D</span>
+          </button>
+          <button id="mode-smart" onclick="setAllocMode('smart')" class="py-1.5 px-1.5 rounded-lg text-[10px] font-semibold text-gray-300 hover:text-white transition-all flex items-center justify-center gap-1 whitespace-nowrap">
+            <span>🔥 3 Đèn S4</span>
           </button>
         </div>
 
         <div class="flex items-center justify-between mb-2">
           <label class="text-[11px] font-bold text-daoGold-400 uppercase tracking-wider flex items-center gap-1">
-            <span>💰 Ngân Sách Ngày (200k – 2 Tr)</span>
+            <span>💰 Ngân Sách Ngày (65k – 2 Tr)</span>
           </label>
           <span id="budgetDisplay" class="text-base font-black text-daoGold-400">500.000 VNĐ</span>
         </div>
 
-        <!-- Quick Pills -->
+        <!-- Quick Pills (Đỉnh Vàng & Mốc Chuẩn) -->
         <div class="grid grid-cols-5 gap-1.5 mb-2.5 text-xs">
-          <button onclick="setBudget(200000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">200k</button>
-          <button onclick="setBudget(500000)" class="budget-pill py-1.5 rounded-lg border border-daoGold-500 bg-daoGold-600/30 text-daoGold-300 font-bold text-center">500k</button>
-          <button onclick="setBudget(1000000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">1 Tr</button>
-          <button onclick="setBudget(1500000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">1.5 Tr</button>
+          <button onclick="setBudget(192000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">192k</button>
+          <button onclick="setBudget(480000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">480k</button>
+          <button onclick="setBudget(576000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">576k</button>
+          <button onclick="setBudget(960000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">960k</button>
           <button onclick="setBudget(2000000)" class="budget-pill py-1.5 rounded-lg border border-gray-700 bg-daoDark-850 hover:border-daoGold-500 font-semibold text-center text-gray-300">2 Tr</button>
         </div>
 
         <!-- Input Slider -->
         <div class="py-1">
-          <input type="range" id="budgetRange" min="200000" max="2000000" step="50000" value="500000" oninput="onRangeChange(this.value)" class="w-full accent-amber-500 cursor-pointer h-1.5 bg-gray-700 rounded-lg">
+          <input type="range" id="budgetRange" min="65000" max="2000000" step="1000" value="500000" oninput="onRangeChange(this.value)" class="w-full accent-amber-500 cursor-pointer h-1.5 bg-gray-700 rounded-lg">
+        </div>
+
+        <!-- Dead Zone Warning (when applicable) -->
+        <div id="deadZoneAlert" class="hidden mt-1.5 px-2.5 py-1 rounded-lg bg-rose-950/70 border border-rose-500/50 text-[10px] text-rose-200 flex items-center justify-between gap-2">
+          <span>⚠️ Vùng lõm <strong id="deadZoneText">97k–129k</strong> (chưa đủ hòa 100%). Nên dùng <button onclick="setBudget(96000)" class="underline font-bold text-amber-300">96k</button> hoặc <button onclick="setBudget(192000)" class="underline font-bold text-amber-300">192k</button>.</span>
         </div>
 
         <!-- Summary bar -->
@@ -323,8 +334,14 @@
             </div>
             <div class="text-right whitespace-nowrap">
               <span class="text-[9px] bg-amber-950 text-amber-300 px-1 py-0.2 rounded font-bold" id="bsmZVal">Z = 1.28σ</span>
-              <div class="text-[9px] text-gray-400 mt-0.5">Bỏ E1/E4 (0 đ)</div>
+              <div class="text-[9px] text-gray-400 mt-0.5" id="extraDeSubLabel">Đề mở rộng: E18 / E4 (0 đ)</div>
             </div>
+          </div>
+
+          <!-- Extra +EV Tiers (E18 / E4 / X2 STL khi được cấp vốn ở Giao thức 3 Đèn / Đỉnh Vàng) -->
+          <div id="extraEvDeBox" class="hidden bg-daoDark-900/90 p-2 rounded-xl border border-emerald-500/30 flex items-center justify-between text-[10px]">
+            <span id="extraEvDeText" class="text-emerald-300 font-semibold">--</span>
+            <span id="extraEvDeCost" class="text-emerald-200 font-bold whitespace-nowrap ml-2">0 đ</span>
           </div>
         </div>
       </section>
@@ -715,6 +732,196 @@
       </section>
     </div>
 
+    <!-- ============================================================== -->
+    <!-- TAB 5: CHIẾN THUẬT & CẢNH BÁO (24 HẠNG MỤC x 5 PHA x VỐN 96K)  -->
+    <!-- ============================================================== -->
+    <div id="tab-strategy" class="hidden space-y-3.5">
+
+      <!-- MODULE 1: RADAR CẢNH BÁO 3 ĐÈN HÔM NAY (LIVE) -->
+      <section id="stratAlertCard" class="bg-daoDark-800 rounded-2xl p-3.5 border border-emerald-500/40 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+          <div class="flex items-center gap-1.5">
+            <span id="stratAlertDot" class="text-base">🟢</span>
+            <h2 class="text-xs font-black text-emerald-400 uppercase tracking-wide" id="stratAlertTitle">ĐÈN XANH: THỊ TRƯỜNG THUẬN</h2>
+          </div>
+          <span id="stratStreakPill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-daoDark-900 border border-gray-700 text-gray-200">Trượt E65: k = 0</span>
+        </div>
+
+        <p id="stratAlertDetail" class="text-[11px] text-gray-200 leading-relaxed">
+          Đang tải tín hiệu thực tế đến ngày Neo pha...
+        </p>
+
+        <div class="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+          <div class="bg-daoDark-900/80 p-1.5 rounded-lg border border-gray-800">
+            <span class="text-gray-400 block text-[9px]">Pha Hôm Nay</span>
+            <strong id="stratRegimeChip" class="text-cyan-300">--</strong>
+          </div>
+          <div class="bg-daoDark-900/80 p-1.5 rounded-lg border border-gray-800">
+            <span class="text-gray-400 block text-[9px]">Thiên Cơ QCI</span>
+            <strong id="stratQciChip" class="text-emerald-300">--</strong>
+          </div>
+          <div class="bg-daoDark-900/80 p-1.5 rounded-lg border border-gray-800">
+            <span class="text-gray-400 block text-[9px]">Vốn Gợi Ý</span>
+            <strong class="text-daoGold-400">480k / 576k</strong>
+          </div>
+        </div>
+
+        <button onclick="applyRecommendedStrategy(576000, 'smart')" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-[11px] shadow-md active:scale-95 transition-transform">
+          ⚡ Áp Dụng Giao Thức 3 Đèn S4 (576k) Sang Tab Dự Báo
+        </button>
+      </section>
+
+      <!-- MODULE 2: GIAO THỨC 3 ĐÈN S4 & ĐỐI SÁNH HIỆU QUẢ -->
+      <section class="bg-daoDark-800 rounded-2xl p-3.5 border border-daoGold-600/30 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+          <h3 class="text-xs font-bold text-daoGold-400 uppercase tracking-wide">🚦 Giao Thức Chuyển Chiến Lược 3 Đèn S4</h3>
+          <span class="text-[9px] text-gray-400">600 &amp; 1.500 kỳ</span>
+        </div>
+
+        <div class="space-y-1.5 text-[10px]">
+          <div id="lightCardGreen" class="p-2 rounded-xl bg-emerald-950/40 border border-emerald-700/50">
+            <div class="font-bold text-emerald-300">🟢 ĐÈN XANH (k = 0–1): S2-Balanced (50% STL/E18 + 50% 3D/4D)</div>
+            <div class="text-gray-300 mt-0.5">Giữ Khiên E65 làm nền (71%–74,7% hòa). Phần dư chia đôi Lô/Đề +EV &amp; 3D/4D (tự động khóa 4D ở pha Coiling &amp; Chaos).</div>
+          </div>
+          <div id="lightCardYellow" class="p-2 rounded-xl bg-amber-950/40 border border-amber-700/50">
+            <div class="font-bold text-amber-300">🟡 ĐÈN VÀNG (k = 2 hoặc Coiling + k ≥ 1): Khiên Chéo E65 + STL</div>
+            <div class="text-gray-300 mt-0.5">Khóa 4D, kích hoạt Song Thủ Lô kèm E65 (phủ kép <strong>85,5%</strong>; suốt 1.500 kỳ chuỗi trượt kép tối đa chỉ <strong>3 ngày</strong>).</div>
+          </div>
+          <div id="lightCardRed" class="p-2 rounded-xl bg-rose-950/40 border border-rose-700/50">
+            <div class="font-bold text-rose-300">🔴 ĐÈN ĐỎ (k ≥ 3): Hòa Kép S4 (42% E42 + 54% STL) hoặc Dừng Chơi</div>
+            <div class="text-gray-300 mt-0.5">Cắt <strong>100% 3D/4D</strong> (0/16 nổ tại k=4+). Chuyển sang E42 + STL cùng hệ số (E42 hay 1 nháy STL = 100% hòa) hoặc tạm dừng 0đ chờ E65 nổ lại.</div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto pt-1">
+          <table class="w-full text-[9.5px] text-left border-collapse">
+            <thead>
+              <tr class="text-gray-400 border-b border-gray-800">
+                <th class="py-1 pr-1">Giao thức (Vốn 576k)</th>
+                <th class="py-1 px-1 text-right">600 kỳ</th>
+                <th class="py-1 px-1 text-right">MaxDD</th>
+                <th class="py-1 pl-1 text-right">1.500 kỳ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-800/70 text-gray-200">
+              <tr><td class="py-1 pr-1">A. Chạy đều S2-Balanced</td><td class="text-right text-emerald-400">+13,3%</td><td class="text-right">7,43M</td><td class="text-right">+4,8%</td></tr>
+              <tr><td class="py-1 pr-1">C. Dừng chơi (0đ) khi k ≥ 3</td><td class="text-right text-emerald-400">+13,1%</td><td class="text-right">7,06M</td><td class="text-right">+4,7% (5d)</td></tr>
+              <tr class="bg-emerald-950/30 font-bold"><td class="py-1 pr-1 text-emerald-300">E. 3 Đèn S4 (Khuyến nghị)</td><td class="text-right text-emerald-300">+13,4%</td><td class="text-right text-cyan-300">6,68M</td><td class="text-right text-emerald-300">+5,0% (5d)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- MODULE 3A: MA TRẬN 5 PHA THỜI KHÍ (600 KỲ SẠCH) -->
+      <section class="bg-daoDark-800 rounded-2xl p-3.5 border border-cyan-500/30 space-y-2">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+          <h3 class="text-xs font-bold text-cyan-300 uppercase tracking-wide">🧭 Hiệu Suất 5 Pha Thời Khí (600 Kỳ)</h3>
+          <span class="text-[9px] text-gray-400">Viền sáng = Pha hôm nay</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-[9.5px] text-right border-collapse">
+            <thead>
+              <tr class="text-gray-400 border-b border-gray-800">
+                <th class="py-1 text-left">Pha (Kỳ)</th>
+                <th class="py-1 px-1">E65</th>
+                <th class="py-1 px-1">STL</th>
+                <th class="py-1 px-1">BTL</th>
+                <th class="py-1 px-1">3D27</th>
+                <th class="py-1 pl-1">4D81</th>
+              </tr>
+            </thead>
+            <tbody id="stratRegimeTableBody" class="divide-y divide-gray-800/70 font-mono"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- MODULE 3B: BẢNG XẾP HẠNG 24 HẠNG MỤC (600 & 300 KỲ | CHUẨN 1:96) -->
+      <section class="bg-daoDark-800 rounded-2xl p-3.5 border border-purple-500/30 space-y-2">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+          <h3 class="text-xs font-bold text-purple-300 uppercase tracking-wide">📊 Xếp Hạng 24 Hạng Mục (1:96)</h3>
+          <span class="text-[9px] text-gray-400">600 &amp; 300 kỳ</span>
+        </div>
+        <div class="grid grid-cols-4 gap-1 text-[9.5px]">
+          <button onclick="filterStratItems('all')" class="strat-filter py-1 rounded bg-purple-600 text-white font-bold">Tất cả (24)</button>
+          <button onclick="filterStratItems('shield_ev')" class="strat-filter py-1 rounded bg-daoDark-850 text-gray-300 border border-gray-700">Khiên &amp; +EV</button>
+          <button onclick="filterStratItems('lev')" class="strat-filter py-1 rounded bg-daoDark-850 text-gray-300 border border-gray-700">3D / 4D</button>
+          <button onclick="filterStratItems('avoid')" class="strat-filter py-1 rounded bg-daoDark-850 text-gray-300 border border-gray-700">Loại (-EV)</button>
+        </div>
+        <div class="overflow-x-auto max-h-72 overflow-y-auto">
+          <table class="w-full text-[9.5px] text-left border-collapse">
+            <thead class="sticky top-0 bg-daoDark-800 z-10">
+              <tr class="text-gray-400 border-b border-gray-800">
+                <th class="py-1 pr-1">Hạng Mục</th>
+                <th class="py-1 px-1 text-right">Min</th>
+                <th class="py-1 px-1 text-right">WR600</th>
+                <th class="py-1 px-1 text-right">Alpha</th>
+                <th class="py-1 pl-1 text-right">ROI 1:96</th>
+              </tr>
+            </thead>
+            <tbody id="strat24Body" class="divide-y divide-gray-800/60"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- MODULE 4: MA TRẬN HỒI QUY k=0..4+ & PHÒNG HỘ CHÉO -->
+      <section class="bg-daoDark-800 rounded-2xl p-3.5 border border-amber-500/30 space-y-2">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+          <h3 class="text-xs font-bold text-amber-300 uppercase tracking-wide">📉 Chuỗi Âm k=0..4+ &amp; Phòng Hộ Chéo</h3>
+          <span class="text-[9px] text-emerald-300">E65∪STL max 3d / 4 năm</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-[9.5px] text-right border-collapse">
+            <thead>
+              <tr class="text-gray-400 border-b border-gray-800">
+                <th class="py-1 text-left">Trượt trước (k)</th>
+                <th class="py-1 px-1">E65 (600/1.5k)</th>
+                <th class="py-1 px-1">E42</th>
+                <th class="py-1 px-1">STL</th>
+                <th class="py-1 pl-1">3D/4D</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-800/70 font-mono text-gray-200">
+              <tr><td class="py-1 text-left">k = 0 (Ăn)</td><td>71,5% / 66,0%</td><td>44,0%</td><td>50,4%</td><td>4,7% / 1,2%</td></tr>
+              <tr><td class="py-1 text-left">k = 1 (Trượt 1)</td><td>68,9% / 65,0%</td><td>50,0%</td><td>43,4%</td><td>4,1% / 1,6%</td></tr>
+              <tr><td class="py-1 text-left">k = 2 (Đèn Vàng)</td><td>71,1% / 67,8%</td><td>42,1%</td><td>52,6%</td><td>0,0% / 1,7%</td></tr>
+              <tr class="bg-amber-950/30"><td class="py-1 text-left text-amber-300 font-bold">k = 3 (Đèn Đỏ)</td><td>63,6% / 68,4%</td><td>45,5%</td><td>27,3%</td><td class="text-amber-300">BTL 0,0%</td></tr>
+              <tr class="bg-rose-950/30 font-bold"><td class="py-1 text-left text-rose-300">k = 4+ (Bật lõi)</td><td class="text-emerald-300">100% / 75,0%</td><td class="text-emerald-300">100% / 68,8%</td><td class="text-emerald-300">75% / 62,5%</td><td class="text-rose-400">0,0% (0/16)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="text-[10px] text-gray-300 bg-daoDark-900/80 p-2 rounded-lg border border-gray-800">
+          • Trong 4 chuỗi 4 ngày (600 kỳ), <strong>STL nổ 10/16 ngày (62,5%)</strong> — cứu được ít nhất 1 ngày ở <strong>4/4 chuỗi (100%)</strong>.<br>
+          • Dùng <strong>S4 (E42 + STL)</strong> từ k≥3 giữ hòa 100% chỉ với 1 nháy STL hoặc E42, cắt sạch 3D/4D (0/16 nổ tại k=4+).
+        </div>
+      </section>
+
+      <!-- MODULE 5: MÁY TÍNH VỐN NGƯỢC 96K x k -->
+      <section class="bg-daoDark-800 rounded-2xl p-3.5 border border-daoGold-600/30 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+          <h3 class="text-xs font-bold text-daoGold-400 uppercase tracking-wide">🧮 Bài Toán Ngược Vốn (Đỉnh 96k × k)</h3>
+          <span id="invCalcValDisplay" class="text-xs font-black text-daoGold-300">576.000 VNĐ</span>
+        </div>
+        <input type="range" id="invBudgetRange" min="65000" max="2000000" step="1000" value="576000" oninput="updateInverseCapitalCalc(this.value)" class="w-full accent-amber-500 cursor-pointer h-1.5 bg-gray-700 rounded-lg">
+        <div id="invCalcSummary" class="p-2.5 rounded-xl bg-daoDark-900/90 border border-gray-800 text-[10px] space-y-1 text-gray-200">
+          --
+        </div>
+        <div>
+          <div class="text-[9.5px] text-gray-400 font-bold mb-1 uppercase">Chọn nhanh Đỉnh Vàng (Dư tối đa 32,3% vốn → Áp dụng ngay):</div>
+          <div class="grid grid-cols-4 gap-1.5 text-[10px]">
+            <button onclick="applyGoldNode(96000)" class="py-1.5 rounded-lg bg-daoDark-850 hover:bg-daoGold-600/30 border border-gray-700 hover:border-daoGold-500 font-bold text-daoGold-300">96k</button>
+            <button onclick="applyGoldNode(192000)" class="py-1.5 rounded-lg bg-daoDark-850 hover:bg-daoGold-600/30 border border-gray-700 hover:border-daoGold-500 font-bold text-daoGold-300">192k</button>
+            <button onclick="applyGoldNode(384000)" class="py-1.5 rounded-lg bg-daoDark-850 hover:bg-daoGold-600/30 border border-gray-700 hover:border-daoGold-500 font-bold text-daoGold-300">384k</button>
+            <button onclick="applyGoldNode(480000)" class="py-1.5 rounded-lg bg-daoDark-850 hover:bg-emerald-600/30 border border-emerald-700/60 hover:border-emerald-400 font-bold text-emerald-300">480k ⭐</button>
+            <button onclick="applyGoldNode(576000)" class="py-1.5 rounded-lg bg-daoDark-850 hover:bg-emerald-600/30 border border-emerald-700/60 hover:border-emerald-400 font-bold text-emerald-300">576k 🏆</button>
+            <button onclick="applyGoldNode(960000)" class="py-1.5 rounded-lg bg-daoDark-850 hover:bg-daoGold-600/30 border border-gray-700 hover:border-daoGold-500 font-bold text-daoGold-300">960k</button>
+            <button onclick="applyGoldNode(1440000)" class="py-1.5 rounded-lg bg-daoDark-850 hover:bg-daoGold-600/30 border border-gray-700 hover:border-daoGold-500 font-bold text-daoGold-300">1.44 Tr</button>
+            <button onclick="applyGoldNode(1920000)" class="py-1.5 rounded-lg bg-daoDark-850 hover:bg-daoGold-600/30 border border-gray-700 hover:border-daoGold-500 font-bold text-daoGold-300">1.92 Tr</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
   </main>
 
   <!-- TOAST NOTIFICATION -->
@@ -731,23 +938,27 @@
     let parsedData = null;
 
     function updateModeButtons() {
-      const btnClassic = document.getElementById('mode-classic');
-      const btnBe = document.getElementById('mode-breakeven');
-      if (!btnClassic || !btnBe) return;
-      if (currentMode === 'breakeven') {
-        btnBe.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold bg-emerald-600 text-white shadow-sm transition-all flex items-center justify-center gap-1';
-        btnClassic.className = 'py-1.5 px-2 rounded-lg text-[11px] font-semibold text-gray-300 hover:text-white transition-all flex items-center justify-center gap-1';
-      } else {
-        btnClassic.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold bg-daoGold-600 text-white shadow-sm transition-all flex items-center justify-center gap-1';
-        btnBe.className = 'py-1.5 px-2 rounded-lg text-[11px] font-semibold text-gray-300 hover:text-white transition-all flex items-center justify-center gap-1';
-      }
+      const btns = {
+        classic: document.getElementById('mode-classic'),
+        breakeven: document.getElementById('mode-breakeven'),
+        smart: document.getElementById('mode-smart')
+      };
+      const activeCls = {
+        classic: 'py-1.5 px-1.5 rounded-lg text-[10px] font-bold bg-daoGold-600 text-white shadow-sm transition-all flex items-center justify-center gap-1 whitespace-nowrap',
+        breakeven: 'py-1.5 px-1.5 rounded-lg text-[10px] font-bold bg-cyan-600 text-white shadow-sm transition-all flex items-center justify-center gap-1 whitespace-nowrap',
+        smart: 'py-1.5 px-1.5 rounded-lg text-[10px] font-bold bg-emerald-600 text-white shadow-sm transition-all flex items-center justify-center gap-1 whitespace-nowrap'
+      };
+      const idleCls = 'py-1.5 px-1.5 rounded-lg text-[10px] font-semibold text-gray-300 hover:text-white transition-all flex items-center justify-center gap-1 whitespace-nowrap';
+      Object.keys(btns).forEach(k => {
+        if (btns[k]) btns[k].className = (currentMode === k) ? activeCls[k] : idleCls;
+      });
     }
 
     function setAllocMode(mode) {
-      currentMode = (mode === 'breakeven') ? 'breakeven' : 'classic';
+      currentMode = (mode === 'breakeven' || mode === 'smart') ? mode : 'classic';
       try { localStorage.setItem('dao_dich_alloc_mode', currentMode); } catch (e) {}
       updateModeButtons();
-      fetchPredict(currentBudget);
+      onRangeChange(currentBudget);
       fetchHistory(typeof currentHistoryDays !== 'undefined' && currentHistoryDays ? currentHistoryDays : 15);
     }
 
@@ -757,6 +968,7 @@
       fetchStatus();
       fetchPredict(currentBudget);
       fetchHistory(15);
+      fetchStrategyGuide();
       setupNextDate();
 
       // Đăng ký Service Worker cho PWA
@@ -778,39 +990,58 @@
     }
 
     function switchTab(tabId) {
-      ['tab-predict', 'tab-input', 'tab-history', 'tab-manual'].forEach(id => {
+      ['tab-predict', 'tab-input', 'tab-history', 'tab-strategy', 'tab-manual'].forEach(id => {
         const el = document.getElementById(id);
         const btn = document.getElementById('btn-' + id);
+        if (!el || !btn) return;
         if (id === tabId) {
           el.classList.remove('hidden');
-          btn.className = 'py-2 rounded-lg transition-all font-bold bg-daoGold-600 text-white shadow-sm';
+          btn.className = 'py-2 px-0.5 rounded-lg transition-all font-bold bg-daoGold-600 text-white shadow-sm whitespace-nowrap';
         } else {
           el.classList.add('hidden');
-          btn.className = 'py-2 rounded-lg transition-all text-gray-400 hover:text-gray-200';
+          btn.className = 'py-2 px-0.5 rounded-lg transition-all text-gray-400 hover:text-gray-200 whitespace-nowrap';
         }
       });
+      if (tabId === 'tab-strategy') {
+        fetchStrategyGuide();
+        updateInverseCapitalCalc(currentBudget);
+      }
     }
 
     function setBudget(val) {
       currentBudget = val;
-      document.getElementById('budgetRange').value = val;
+      const rng = document.getElementById('budgetRange');
+      if (rng) rng.value = val;
       onRangeChange(val);
     }
 
     function onRangeChange(val) {
       currentBudget = parseInt(val);
-      if (isNaN(currentBudget) || currentBudget < 200000) currentBudget = 200000;
+      if (isNaN(currentBudget) || currentBudget < 65000) currentBudget = 65000;
       if (currentBudget > 2000000) currentBudget = 2000000;
       document.getElementById('budgetDisplay').innerText = currentBudget.toLocaleString('vi-VN') + ' VNĐ';
 
-      // Cập nhật style pills (200k - 2 Tr)
+      // Cảnh báo vùng lõm 97k-129k & 193k-194k cho chế độ Khiên Hòa 100%
+      const dz = document.getElementById('deadZoneAlert');
+      if (dz) {
+        const inDeadZone = (currentMode !== 'classic') && ((currentBudget > 96000 && currentBudget < 130000) || (currentBudget > 192000 && currentBudget < 195000));
+        if (inDeadZone) {
+          const dzTxt = document.getElementById('deadZoneText');
+          if (dzTxt) dzTxt.innerText = currentBudget < 130000 ? '97k–129k' : '193k–194k';
+          dz.classList.remove('hidden');
+        } else {
+          dz.classList.add('hidden');
+        }
+      }
+
+      // Cập nhật style pills (Đỉnh Vàng & Mốc Chuẩn)
       document.querySelectorAll('.budget-pill').forEach(btn => {
         const text = btn.innerText.trim().toLowerCase();
         let bVal = 500000;
-        if (text === '200k') bVal = 200000;
-        else if (text === '500k') bVal = 500000;
-        else if (text === '1 tr') bVal = 1000000;
-        else if (text === '1.5 tr') bVal = 1500000;
+        if (text === '192k') bVal = 192000;
+        else if (text === '480k') bVal = 480000;
+        else if (text === '576k') bVal = 576000;
+        else if (text === '960k') bVal = 960000;
         else if (text === '2 tr') bVal = 2000000;
 
         if (bVal === currentBudget) {
@@ -898,13 +1129,14 @@
         const elActualTotal = document.getElementById('actualTotalDisplay');
         if (elActualTotal) elActualTotal.innerText = 'Thực chi: ' + (data.actualTotal || data.budget || budget).toLocaleString('vi-VN') + ' đ';
 
-        // Trục 1: Địa Lợi - Tam Thủ Lô
-        const costTruc1 = data.costStLo + data.costLotLo;
+        // Trục 1: Địa Lợi - Tam Thủ Lô & Xiên 2 STL
+        const costXien = data.costXien || 0;
+        const costTruc1 = data.costStLo + data.costLotLo + costXien;
         document.getElementById('costTruc1TotalText').innerText = costTruc1.toLocaleString('vi-VN') + ' đ';
         document.getElementById('stlDisplay').innerText = pad2(data.btLo) + ' - ' + pad2(data.stLo);
         const pts1 = data.stPts1 !== undefined ? data.stPts1 : (data.stPts || 0);
         const pts2 = data.stPts2 !== undefined ? data.stPts2 : (data.stPts || 0);
-        document.getElementById('stlPtsDisplay').innerText = costTruc1 > 0 ? `${pad2(data.btLo)} (${pts1}đ), ${pad2(data.stLo)} (${pts2}đ)` : 'Tắt (Dồn Khiên E65 Hòa 100%)';
+        document.getElementById('stlPtsDisplay').innerText = (data.costStLo > 0) ? `${pad2(data.btLo)} (${pts1}đ), ${pad2(data.stLo)} (${pts2}đ)` : 'Tắt (Dồn Khiên E65 Hòa 100%)';
         document.getElementById('costStlText').innerText = data.costStLo.toLocaleString('vi-VN') + ' đ';
         
         const elLotDisplay = document.getElementById('lotDisplay');
@@ -924,8 +1156,29 @@
         const costE42 = data.costE42 !== undefined ? data.costE42 : 126000;
         const costE65 = data.costE65 !== undefined ? data.costE65 : 23000;
         const costE27 = data.costE27 || 0;
-        const costDeOnly = costE42 + costE65 + costE27;
+        const costE18 = data.costE18 || 0;
+        const costE4 = data.costE4 || 0;
+        const costDeOnly = costE42 + costE65 + costE27 + costE18 + costE4;
         document.getElementById('costDeTotalText').innerText = costDeOnly.toLocaleString('vi-VN') + ' đ';
+
+        const elExtraDeSub = document.getElementById('extraDeSubLabel');
+        if (elExtraDeSub) elExtraDeSub.innerText = `Mở rộng: E18+E4 (${(costE18 + costE4).toLocaleString('vi-VN')} đ)`;
+        const elExtraBox = document.getElementById('extraEvDeBox');
+        if (elExtraBox) {
+          const exParts = [];
+          if (costE18 > 0) exParts.push(`E18 x ${(data.c18/1000)}k (${costE18.toLocaleString('vi-VN')}đ)`);
+          if (costE4 > 0) exParts.push(`E4 (${(data.e4||[]).map(pad2).join(',')}) x ${(data.c4/1000)}k`);
+          if (costXien > 0) exParts.push(`X2 STL (${costXien.toLocaleString('vi-VN')}đ)`);
+          if (exParts.length > 0) {
+            elExtraBox.classList.remove('hidden');
+            const exTxt = document.getElementById('extraEvDeText');
+            if (exTxt) exTxt.innerText = '+EV Bổ sung: ' + exParts.join(' • ');
+            const exCost = document.getElementById('extraEvDeCost');
+            if (exCost) exCost.innerText = (costE18 + costE4 + costXien).toLocaleString('vi-VN') + ' đ';
+          } else {
+            elExtraBox.classList.add('hidden');
+          }
+        }
 
         const elE42 = document.getElementById('e42Display');
         if (elE42) elE42.innerText = (e42 || []).slice().sort((a,b)=>a-b).map(pad2).join(', ');
@@ -972,7 +1225,9 @@
 
         const elTruc3Badge = document.getElementById('truc3ModeBadge');
         if (elTruc3Badge) {
-          elTruc3Badge.innerText = data.mode === 'breakeven' ? 'Dồn Dư Khiên Săn 3D/4D' : 'Săn Theo Thời Khí';
+          elTruc3Badge.innerText = data.mode === 'smart'
+            ? (data.alertLevel === 'RED' ? '🔴 Đèn Đỏ Cắt 3D/4D' : '🔥 3 Đèn Theo Thời Khí')
+            : (data.mode === 'breakeven' ? 'Dồn Dư Khiên Săn 3D/4D' : 'Săn Theo Thời Khí');
         }
 
         const u3_27 = data.unit3D_27 || (cost27_3D / 27);
@@ -1570,6 +1825,205 @@
         const isHidden = wrap.classList.toggle('hidden');
         if (btn) btn.innerText = isHidden ? 'Xem đủ 65s' : 'Thu gọn';
       }
+    }
+
+    // =========================================================================
+    // TAB 5: CHIẾN THUẬT & CẢNH BÁO (24 HẠNG MỤC x 5 PHA x VỐN NGƯỢC 96K x k)
+    // =========================================================================
+    const STRAT_REGIMES = [
+      { key: 'Chaos', label: '🔴 Bĩ Cực (Chaos)', days: 37, e65: '78,4%', stl: '45,9%', btl: '16,2%', d3: '8,11%', d4: '2,70% (Khóa)' },
+      { key: 'Coiling', label: '🟠 Phục Khí (Coiling)', days: 103, e65: '60,2%', stl: '43,7%', btl: '26,2%', d3: '2,91%', d4: '0,00% (Khóa)' },
+      { key: 'Steady', label: '🟡 Bình Ổn (Steady)', days: 330, e65: '73,9%', stl: '50,6%', btl: '34,5%', d3: '3,64%', d4: '0,91%' },
+      { key: 'Convergent', label: '🔵 Ký Tế (Convergent)', days: 114, e65: '70,2%', stl: '50,0%', btl: '28,1%', d3: '6,14%', d4: '0,88%' },
+      { key: 'Peak', label: '🟢 Thái Hòa (Peak)', days: 16, e65: '68,8%', stl: '43,8%', btl: '31,3%', d3: '6,25%', d4: '12,50% 🔥' }
+    ];
+
+    const STRAT_ITEMS_24 = [
+      { stt: 8, name: '8. Tứ Thủ Lô (4s)', min: '108k', wr600: '71,33%', wr300: '71,00%', alpha: '1,07', roi: '+1,9%', grp: 'shield_ev' },
+      { stt: 10, name: '10. Huyền Thiên Giáp (E65) 🛡️', min: '65k', wr600: '71,00%', wr300: '71,00%', alpha: '1,09', roi: '+4,9%', grp: 'shield_ev' },
+      { stt: 4, name: '4. Tam Thủ Lô (3s)', min: '81k', wr600: '60,83%', wr300: '61,67%', alpha: '1,08', roi: '+5,1%', grp: 'shield_ev' },
+      { stt: 1, name: '1. Song Thủ Lô (STL - 2s) ⚡', min: '54k', wr600: '48,83%', wr300: '50,67%', alpha: '1,16', roi: '+12,6%', grp: 'shield_ev' },
+      { stt: 9, name: '9. Đại Diễn (E42)', min: '42k', wr600: '45,50%', wr300: '44,33%', alpha: '1,08', roi: '+4,0%', grp: 'shield_ev' },
+      { stt: 12, name: '12. Hà Đồ (E27) ⚡', min: '27k', wr600: '32,00%', wr300: '32,00%', alpha: '1,19', roi: '+13,8%', grp: 'shield_ev' },
+      { stt: 2, name: '2. Bạch Thủ Lô (BTL - 1s) ⚡', min: '27k', wr600: '30,67%', wr300: '30,67%', alpha: '1,29', roi: '+22,7%', grp: 'shield_ev' },
+      { stt: 3, name: '3. Lô Lót Tam Thủ (Loại) ❌', min: '27k', wr600: '22,67%', wr300: '22,33%', alpha: '0,95', roi: '-9,9%', grp: 'avoid' },
+      { stt: 13, name: '13. Cửu Cung (E18) ⚡', min: '18k', wr600: '21,33%', wr300: '21,67%', alpha: '1,19', roi: '+13,8%', grp: 'shield_ev' },
+      { stt: 6, name: '6. Bộ 3 Xiên 2 Tam Thủ', min: '3k', wr600: '16,83%', wr300: '16,67%', alpha: '1,11', roi: '+7,3%', grp: 'shield_ev' },
+      { stt: 11, name: '11. Quy Nguyên Trận (10s)', min: '10k', wr600: '11,33%', wr300: '11,00%', alpha: '1,13', roi: '+8,8%', grp: 'shield_ev' },
+      { stt: 5, name: '5. Xiên 2 STL (1 cặp) ⚡', min: '1k', wr600: '7,50%', wr300: '7,33%', alpha: '1,33', roi: '+23,8%', grp: 'shield_ev' },
+      { stt: 14, name: '14. Tứ Tượng (E4) ⚡', min: '4k', wr600: '5,17%', wr300: '5,00%', alpha: '1,29', roi: '+24,0%', grp: 'shield_ev' },
+      { stt: 19, name: '19. 3D Phổ 27s 🚀', min: '27k', wr600: '4,33%', wr300: '3,67%', alpha: '1,60', roi: '+54,1%', grp: 'lev' },
+      { stt: 16, name: '16. Lưỡng Nghi (E2)', min: '2k', wr600: '3,33%', wr300: '2,67%', alpha: '1,67', roi: '+60,0%', grp: 'shield_ev' },
+      { stt: 17, name: '17. 3D 12s Tinh Tuyển 🚀', min: '12k', wr600: '2,17%', wr300: '2,00%', alpha: '1,81', roi: '+73,3%', grp: 'lev' },
+      { stt: 7, name: '7. Xiên 3 Tam Thủ (Loại) ❌', min: '1k', wr600: '1,33%', wr300: '2,00%', alpha: '0,99', roi: '-13,3%', grp: 'avoid' },
+      { stt: 15, name: '15. Bạch Thủ Đề (E1)', min: '1k', wr600: '1,17%', wr300: '0,67%', alpha: '1,17', roi: '+12,0%', grp: 'shield_ev' },
+      { stt: 24, name: '24. 4D Mở Rộng 81s 🚀', min: '81k', wr600: '1,17%', wr300: '1,67%', alpha: '1,44', roi: '+27,9%', grp: 'lev' },
+      { stt: 23, name: '23. 4D Cân Bằng 36s 🚀', min: '36k', wr600: '0,67%', wr300: '0,67%', alpha: '1,85', roi: '+64,4%', grp: 'lev' },
+      { stt: 22, name: '22. 4D Trọng Tâm 16s 🚀', min: '16k', wr600: '0,33%', wr300: '0,33%', alpha: '2,08', roi: '+85,0%', grp: 'lev' },
+      { stt: 18, name: '18. 3D Bạch Thủ 1s', min: '1k', wr600: '0,17%', wr300: '0,33%', alpha: '1,67', roi: '+60,0%', grp: 'lev' },
+      { stt: 20, name: '20. 4D Bạch Thủ 1s (Loại) ❌', min: '1k', wr600: '0,00%', wr300: '0,00%', alpha: '0,00', roi: '-100%', grp: 'avoid' },
+      { stt: 21, name: '21. 4D Tứ Thủ 4s (Loại) ❌', min: '4k', wr600: '0,00%', wr300: '0,00%', alpha: '0,00', roi: '-100%', grp: 'avoid' }
+    ];
+
+    let currentStratRegimeKey = 'Convergent';
+    let currentStratFilter = 'all';
+
+    async function fetchStrategyGuide() {
+      try {
+        const res = await fetch('/api/strategy-guide?_t=' + Date.now(), { cache: 'no-store' });
+        const d = await res.json();
+        currentStratRegimeKey = d.regimeKey || 'Convergent';
+
+        const card = document.getElementById('stratAlertCard');
+        const dot = document.getElementById('stratAlertDot');
+        const title = document.getElementById('stratAlertTitle');
+        const detail = document.getElementById('stratAlertDetail');
+        const pill = document.getElementById('stratStreakPill');
+        const rChip = document.getElementById('stratRegimeChip');
+        const qChip = document.getElementById('stratQciChip');
+
+        if (title) title.innerText = d.actionHeadline || '';
+        if (detail) detail.innerText = d.actionDetail || '';
+        if (pill) pill.innerText = `Trượt E65: k = ${d.e65MissStreak || 0}`;
+        if (rChip) rChip.innerText = d.regimeSymbol || d.regimeName || '--';
+        if (qChip) qChip.innerText = `${(d.qciScore || 0).toFixed(1)}% (${d.qciZone || ''})`;
+
+        if (card && dot && title) {
+          if (d.alertLevel === 'RED') {
+            card.className = 'bg-daoDark-800 rounded-2xl p-3.5 border border-rose-500/60 space-y-2.5';
+            dot.innerText = '🔴';
+            title.className = 'text-xs font-black text-rose-400 uppercase tracking-wide';
+          } else if (d.alertLevel === 'YELLOW') {
+            card.className = 'bg-daoDark-800 rounded-2xl p-3.5 border border-amber-500/60 space-y-2.5';
+            dot.innerText = '🟡';
+            title.className = 'text-xs font-black text-amber-300 uppercase tracking-wide';
+          } else {
+            card.className = 'bg-daoDark-800 rounded-2xl p-3.5 border border-emerald-500/40 space-y-2.5';
+            dot.innerText = '🟢';
+            title.className = 'text-xs font-black text-emerald-400 uppercase tracking-wide';
+          }
+        }
+
+        const lg = document.getElementById('lightCardGreen');
+        const ly = document.getElementById('lightCardYellow');
+        const lr = document.getElementById('lightCardRed');
+        if (lg && ly && lr) {
+          lg.style.opacity = d.alertLevel === 'GREEN' ? '1' : '0.55';
+          ly.style.opacity = d.alertLevel === 'YELLOW' ? '1' : '0.55';
+          lr.style.opacity = d.alertLevel === 'RED' ? '1' : '0.55';
+        }
+
+        renderStrategyRegimes();
+        filterStratItems(currentStratFilter);
+      } catch (e) {
+        console.error('Lỗi tải strategy-guide:', e);
+      }
+    }
+
+    function renderStrategyRegimes() {
+      const tbody = document.getElementById('stratRegimeTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      STRAT_REGIMES.forEach(r => {
+        const isToday = (r.key === currentStratRegimeKey);
+        const tr = document.createElement('tr');
+        tr.className = isToday ? 'bg-cyan-950/60 text-cyan-100 font-bold border-l-2 border-cyan-400' : 'text-gray-200';
+        const d4Cls = r.d4.includes('Khóa') ? 'text-rose-400' : (r.d4.includes('12,50') ? 'text-emerald-300 font-bold' : '');
+        tr.innerHTML = `
+          <td class="py-1.5 text-left font-sans">${r.label} <span class="text-gray-400 text-[8.5px]">(${r.days})</span></td>
+          <td class="py-1.5 px-1 text-emerald-300">${r.e65}</td>
+          <td class="py-1.5 px-1">${r.stl}</td>
+          <td class="py-1.5 px-1">${r.btl}</td>
+          <td class="py-1.5 px-1 text-purple-300">${r.d3}</td>
+          <td class="py-1.5 pl-1 ${d4Cls}">${r.d4}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function filterStratItems(cat) {
+      currentStratFilter = cat || 'all';
+      document.querySelectorAll('.strat-filter').forEach(btn => {
+        const txt = btn.innerText.toLowerCase();
+        const isMatch = (cat === 'all' && txt.includes('tất')) || (cat === 'shield_ev' && txt.includes('khiên')) || (cat === 'lev' && txt.includes('3d')) || (cat === 'avoid' && txt.includes('loại'));
+        btn.className = isMatch
+          ? 'strat-filter py-1 rounded bg-purple-600 text-white font-bold'
+          : 'strat-filter py-1 rounded bg-daoDark-850 text-gray-300 border border-gray-700';
+      });
+      const tbody = document.getElementById('strat24Body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      const rows = STRAT_ITEMS_24.filter(x => cat === 'all' || x.grp === cat);
+      rows.forEach(item => {
+        const tr = document.createElement('tr');
+        const isNeg = item.roi.startsWith('-');
+        tr.className = isNeg ? 'bg-rose-950/20 text-rose-300' : 'hover:bg-daoDark-850/70 text-gray-200';
+        const roiCls = isNeg ? 'text-rose-400 font-bold' : (item.grp === 'lev' ? 'text-purple-300 font-bold' : 'text-emerald-400 font-bold');
+        tr.innerHTML = `
+          <td class="py-1.5 pr-1 font-medium">${item.name}</td>
+          <td class="py-1.5 px-1 text-right font-mono text-gray-400">${item.min}</td>
+          <td class="py-1.5 px-1 text-right font-mono">${item.wr600}</td>
+          <td class="py-1.5 px-1 text-right font-mono">${item.alpha}</td>
+          <td class="py-1.5 pl-1 text-right font-mono ${roiCls}">${item.roi}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateInverseCapitalCalc(val) {
+      let b = parseInt(val);
+      if (isNaN(b) || b < 65000) b = 65000;
+      if (b > 2000000) b = 2000000;
+      const disp = document.getElementById('invCalcValDisplay');
+      if (disp) disp.innerText = b.toLocaleString('vi-VN') + ' VNĐ';
+      const rng = document.getElementById('invBudgetRange');
+      if (rng && parseInt(rng.value) !== b) rng.value = b;
+
+      let uDe = Math.ceil(b / 96000) * 1000;
+      let isDead = false;
+      if (65 * uDe > b) {
+        uDe = Math.floor(b / 65000) * 1000;
+        isDead = true;
+      }
+      const shieldCost = 65 * uDe;
+      const rem = b - shieldCost;
+      const remPct = ((rem * 100) / b).toFixed(1);
+      const nearestDown = Math.floor(b / 96000) * 96000;
+      const nearestUp = Math.ceil(b / 96000) * 96000;
+
+      const box = document.getElementById('invCalcSummary');
+      if (!box) return;
+      if (isDead) {
+        box.innerHTML = `
+          <div class="text-rose-400 font-bold">⚠️ VÙNG LÕM KHÔNG HÒA ĐỦ 100%: Khiên E65 chỉ đánh được ${(uDe/1000)}k/số (trúng thu ${(uDe*96).toLocaleString('vi-VN')} đ &lt; ${b.toLocaleString('vi-VN')} đ).</div>
+          <div class="text-amber-300">👉 Đề xuất dịch ngay về Đỉnh <strong>${(nearestDown >= 96000 ? nearestDown : 96000).toLocaleString('vi-VN')} đ</strong> hoặc nâng lên <strong>130.000 / 192.000 đ</strong>.</div>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="flex justify-between"><span>🛡️ Khiên E65 hòa 100%:</span><strong class="text-emerald-300">${(uDe/1000)}k/số (${shieldCost.toLocaleString('vi-VN')} đ → trúng thu ${(uDe*96).toLocaleString('vi-VN')} đ)</strong></div>
+          <div class="flex justify-between"><span>⚡ Phần dư sinh lời (Lô/3D/4D):</span><strong class="text-daoGold-300">${rem.toLocaleString('vi-VN')} đ (${remPct}% vốn)</strong></div>
+          <div class="text-gray-400">${rem / b >= 0.30 ? '✅ Mức vốn đang ở Đỉnh Hiệu Suất Cao (≥ 30% dư sinh lời)!' : `💡 Gợi ý: Đỉnh Vàng gần nhất đạt dư 32,3% là <strong>${(nearestDown >= 96000 ? nearestDown : 96000).toLocaleString('vi-VN')} đ</strong> hoặc <strong>${Math.min(1920000, nearestUp).toLocaleString('vi-VN')} đ</strong>.`}</div>
+        `;
+      }
+    }
+
+    function applyGoldNode(val) {
+      currentBudget = val;
+      if (currentMode === 'classic') currentMode = 'smart';
+      try { localStorage.setItem('dao_dich_alloc_mode', currentMode); } catch (e) {}
+      updateModeButtons();
+      switchTab('tab-predict');
+      setBudget(val);
+      showToast(`✅ Đã áp dụng Đỉnh Vàng ${(val/1000).toLocaleString('vi-VN')}k (${currentMode === 'smart' ? '3 Đèn S4' : 'Khiên 3D/4D'})!`);
+    }
+
+    function applyRecommendedStrategy(val, mode) {
+      currentMode = mode || 'smart';
+      try { localStorage.setItem('dao_dich_alloc_mode', currentMode); } catch (e) {}
+      updateModeButtons();
+      switchTab('tab-predict');
+      setBudget(val || 576000);
+      showToast('⚡ Đã kích hoạt Giao thức 3 Đèn S4 trên Tab Dự Báo!');
     }
 
     function pad2(num) {
