@@ -1641,10 +1641,25 @@
       copySingleNumbers(escape(text));
     }
 
+    function formatLocalYmd(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function computeVnDayOfWeek(ymd) {
+      const parts = (ymd || '').split('-');
+      if (parts.length !== 3) return '';
+      const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      const days = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+      return isNaN(d.getDay()) ? '' : days[d.getDay()];
+    }
+
     function setupNextDate() {
       const today = new Date();
       const dateInput = document.getElementById('inputDrawDate');
-      dateInput.value = today.toISOString().split('T')[0];
+      dateInput.value = formatLocalYmd(today);
       updateDayOfWeekDisplay();
       dateInput.addEventListener('change', updateDayOfWeekDisplay);
     }
@@ -1652,9 +1667,7 @@
     function updateDayOfWeekDisplay() {
       const val = document.getElementById('inputDrawDate').value;
       if (!val) return;
-      const d = new Date(val);
-      const days = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
-      document.getElementById('inputDayOfWeek').value = days[d.getDay()];
+      document.getElementById('inputDayOfWeek').value = computeVnDayOfWeek(val);
     }
 
     async function parseRawText() {
@@ -1673,8 +1686,19 @@
         const data = await res.json();
         parsedData = data;
 
+        if (data.dateDetected && data.date) {
+          document.getElementById('inputDrawDate').value = data.date;
+          updateDayOfWeekDisplay();
+        } else {
+          const pickedDate = document.getElementById('inputDrawDate').value;
+          if (pickedDate) {
+            parsedData.date = pickedDate;
+            parsedData.dayOfWeek = computeVnDayOfWeek(pickedDate);
+          }
+        }
+
         document.getElementById('parsedPreviewSection').classList.remove('hidden');
-        document.getElementById('previewDateText').innerText = data.date + ' (' + data.dayOfWeek + ')';
+        document.getElementById('previewDateText').innerText = (parsedData.date || '--') + ' (' + (parsedData.dayOfWeek || '--') + ')';
         document.getElementById('previewGdb').innerText = data.gdb || '--';
         document.getElementById('previewDe').innerText = data.de >= 0 ? pad2(data.de) : '--';
         document.getElementById('previewDauDuoi').innerText = (data.dau >= 0 ? data.dau : '-') + ' / ' + (data.duoi >= 0 ? data.duoi : '-');
@@ -1682,19 +1706,16 @@
         document.getElementById('previewLoCount').innerText = `${data.loCount}/27 giải`;
         document.getElementById('preview27LoList').innerText = data.loList.map(pad2).join(', ');
 
-        if (data.date) {
-          document.getElementById('inputDrawDate').value = data.date;
-          document.getElementById('inputDayOfWeek').value = data.dayOfWeek;
-        }
-
         const badge = document.getElementById('previewStatusBadge');
+        const saveBtn = document.getElementById('btnSaveResult');
         if (data.valid) {
           badge.className = 'text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-bold';
           badge.innerText = '✔ Hợp lệ 27 giải';
-          document.getElementById('btnSaveResult').classList.remove('opacity-50', 'pointer-events-none');
+          saveBtn.classList.remove('opacity-50', 'pointer-events-none');
         } else {
           badge.className = 'text-[9px] px-1.5 py-0.2 rounded-full bg-rose-950 text-rose-300 border border-rose-700 font-bold';
           badge.innerText = `Thiếu giải (${data.loCount}/27)`;
+          saveBtn.classList.add('opacity-50', 'pointer-events-none');
         }
       } catch (e) {
         alert('Lỗi phân tích: ' + e.message);
@@ -1714,7 +1735,7 @@
       }
 
       parsedData.date = document.getElementById('inputDrawDate').value;
-      parsedData.dayOfWeek = document.getElementById('inputDayOfWeek').value;
+      parsedData.dayOfWeek = document.getElementById('inputDayOfWeek').value || computeVnDayOfWeek(parsedData.date);
 
       try {
         const res = await fetch('/api/save-result', {
@@ -1731,7 +1752,8 @@
 
           await fetchStatus();
           await fetchPredict(currentBudget);
-          await fetchHistory(15);
+          await fetchHistory(typeof currentHistoryDays !== 'undefined' && currentHistoryDays ? currentHistoryDays : 15);
+          await fetchStrategyGuide();
 
           switchTab('tab-predict');
         } else {
@@ -1780,6 +1802,7 @@
           statusData = refreshed;
           await fetchPredict(currentBudget);
           if (currentHistoryDays) await fetchHistory(currentHistoryDays);
+          await fetchStrategyGuide();
           showToast(`✅ Đã tự động khôi phục kỳ (${missingRecords[missingRecords.length - 1].date}) lên Render!`);
         }
       } catch (e) {

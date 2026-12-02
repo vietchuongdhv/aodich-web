@@ -970,52 +970,75 @@ namespace TidsTheory
                 return "{\"valid\": false, \"error\": \"Văn bản trống\"}";
             }
 
-            // Tìm ngày nếu có và loại bỏ ngày ra khỏi văn bản để không bị nhận nhầm số
-            string dateStr = DateTime.Now.ToString("yyyy-MM-dd");
+            // 1. Tìm ngày hợp lệ nếu có và loại bỏ toàn bộ ngày/giờ/nhiễu khỏi văn bản
+            bool dateDetected = false;
+            string dateStr = DateTime.Today.ToString("yyyy-MM-dd");
             string textWithoutDate = rawText;
-            var dateMatch = Regex.Match(rawText, @"(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})");
-            if (dateMatch.Success)
+
+            var dmyMatches = Regex.Matches(rawText, @"\b(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})\b");
+            foreach (Match m in dmyMatches)
             {
-                int day = int.Parse(dateMatch.Groups[1].Value);
-                int month = int.Parse(dateMatch.Groups[2].Value);
-                int year = int.Parse(dateMatch.Groups[3].Value);
-                dateStr = string.Format("{0:D4}-{1:D2}-{2:D2}", year, month, day);
-                textWithoutDate = rawText.Remove(dateMatch.Index, dateMatch.Length);
-            }
-            else
-            {
-                var isoMatch = Regex.Match(rawText, @"(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})");
-                if (isoMatch.Success)
+                int day, month, year;
+                if (int.TryParse(m.Groups[1].Value, out day) &&
+                    int.TryParse(m.Groups[2].Value, out month) &&
+                    int.TryParse(m.Groups[3].Value, out year) &&
+                    year >= 2000 && year <= 2100 && month >= 1 && month <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month))
                 {
-                    int year = int.Parse(isoMatch.Groups[1].Value);
-                    int month = int.Parse(isoMatch.Groups[2].Value);
-                    int day = int.Parse(isoMatch.Groups[3].Value);
-                    dateStr = string.Format("{0:D4}-{1:D2}-{2:D2}", year, month, day);
-                    textWithoutDate = rawText.Remove(isoMatch.Index, isoMatch.Length);
-                }
-                else
-                {
-                    // Lấy ngày tiếp theo của bản ghi cuối
-                    lock (dataLock)
+                    if (!dateDetected)
                     {
-                        if (records != null && records.Count > 0)
+                        dateStr = string.Format("{0:D4}-{1:D2}-{2:D2}", year, month, day);
+                        dateDetected = true;
+                    }
+                    textWithoutDate = textWithoutDate.Replace(m.Value, " ");
+                }
+            }
+
+            var ymdMatches = Regex.Matches(textWithoutDate, @"\b(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})\b");
+            foreach (Match m in ymdMatches)
+            {
+                int year, month, day;
+                if (int.TryParse(m.Groups[1].Value, out year) &&
+                    int.TryParse(m.Groups[2].Value, out month) &&
+                    int.TryParse(m.Groups[3].Value, out day) &&
+                    year >= 2000 && year <= 2100 && month >= 1 && month <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month))
+                {
+                    if (!dateDetected)
+                    {
+                        dateStr = string.Format("{0:D4}-{1:D2}-{2:D2}", year, month, day);
+                        dateDetected = true;
+                    }
+                    textWithoutDate = textWithoutDate.Replace(m.Value, " ");
+                }
+            }
+
+            if (!dateDetected)
+            {
+                // Gợi ý ngày tiếp theo của bản ghi cuối cùng
+                lock (dataLock)
+                {
+                    if (records != null && records.Count > 0)
+                    {
+                        DateTime lastD;
+                        if (DateTime.TryParseExact(records[records.Count - 1].Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out lastD))
                         {
-                            DateTime lastD;
-                            if (DateTime.TryParse(records[records.Count - 1].Date, out lastD))
-                            {
-                                dateStr = lastD.AddDays(1).ToString("yyyy-MM-dd");
-                            }
+                            dateStr = lastD.AddDays(1).ToString("yyyy-MM-dd");
                         }
                     }
                 }
             }
 
+            // Loại bỏ giờ quay (vd 18:30, 18h15) và ngày ngắn (vd 02/12) để tránh làm nhiễu dãy số
+            textWithoutDate = Regex.Replace(textWithoutDate, @"\b\d{1,2}[:hH]\d{2}(:\d{2})?\b", " ");
+            textWithoutDate = Regex.Replace(textWithoutDate, @"\b\d{1,2}\/\d{1,2}\b", " ");
+
             DateTime dt;
-            DateTime.TryParse(dateStr, out dt);
+            if (!DateTime.TryParseExact(dateStr, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out dt))
+            {
+                dt = DateTime.Today;
+                dateStr = dt.ToString("yyyy-MM-dd");
+            }
             string dayOfWeek = GetVietnameseDayOfWeek(dt);
 
-            // Bóc tách số:
-            // Phương án 1: Thử trích xuất theo nhãn GĐB, G1, G2, G3, G4, G5, G6, G7
             string gdb = "";
             string g1 = "";
             var g2 = new List<string>();
@@ -1025,77 +1048,121 @@ namespace TidsTheory
             var g6 = new List<string>();
             var g7 = new List<string>();
 
-            // Trích xuất tất cả các số nguyên trong văn bản (đã loại bỏ chuỗi ngày tháng)
+            // 2. Bóc tách mọi token số 2-5 chữ số
             var matches = Regex.Matches(textWithoutDate, @"\b\d{2,5}\b");
-            var cleanNumbers = new List<string>();
+            var allTokens = new List<string>();
             foreach (Match m in matches)
             {
-                string val = m.Value;
-                // Bỏ qua năm 2024, 2025, 2026 nếu đứng lẻ
-                if (val == "2024" || val == "2025" || val == "2026") continue;
-                cleanNumbers.Add(val);
+                allTokens.Add(m.Value);
             }
 
-            // Nếu đủ 27 số hoặc gần đủ
-            if (cleanNumbers.Count >= 27)
+            // Phương án chuẩn xác nhất: Cửa sổ trượt khớp đúng cấu trúc độ dài 27 giải XSMB [5x10, 4x10, 3x3, 2x4]
+            int[] expectedLengths = new int[] {
+                5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+                4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+                3, 3, 3,
+                2, 2, 2, 2
+            };
+            int matchedStart = -1;
+            if (allTokens.Count >= 27)
             {
-                // Ưu tiên 27 số đầu tiên hoặc 27 số khớp độ dài [5x10, 4x10, 3x3, 2x4]
-                gdb = cleanNumbers[0].PadLeft(5, '0');
-                g1 = cleanNumbers[1].PadLeft(5, '0');
-                g2.Add(cleanNumbers[2].PadLeft(5, '0'));
-                g2.Add(cleanNumbers[3].PadLeft(5, '0'));
-                for (int i = 4; i < 10; i++) g3.Add(cleanNumbers[i].PadLeft(5, '0'));
-                for (int i = 10; i < 14; i++) g4.Add(cleanNumbers[i].PadLeft(4, '0'));
-                for (int i = 14; i < 20; i++) g5.Add(cleanNumbers[i].PadLeft(4, '0'));
-                for (int i = 20; i < 23; i++) g6.Add(cleanNumbers[i].PadLeft(3, '0'));
-                for (int i = 23; i < 27; i++) g7.Add(cleanNumbers[i].PadLeft(2, '0'));
+                for (int s = 0; s <= allTokens.Count - 27; s++)
+                {
+                    bool ok = true;
+                    for (int k = 0; k < 27; k++)
+                    {
+                        if (allTokens[s + k].Length != expectedLengths[k])
+                        {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok)
+                    {
+                        matchedStart = s;
+                        break;
+                    }
+                }
+            }
+
+            if (matchedStart >= 0)
+            {
+                gdb = allTokens[matchedStart + 0];
+                g1 = allTokens[matchedStart + 1];
+                g2.Add(allTokens[matchedStart + 2]);
+                g2.Add(allTokens[matchedStart + 3]);
+                for (int i = 4; i < 10; i++) g3.Add(allTokens[matchedStart + i]);
+                for (int i = 10; i < 14; i++) g4.Add(allTokens[matchedStart + i]);
+                for (int i = 14; i < 20; i++) g5.Add(allTokens[matchedStart + i]);
+                for (int i = 20; i < 23; i++) g6.Add(allTokens[matchedStart + i]);
+                for (int i = 23; i < 27; i++) g7.Add(allTokens[matchedStart + i]);
             }
             else
             {
-                // Tìm theo từ khóa
-                var lines = rawText.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                // Phương án 2: Bóc tách theo nhãn dòng (hỗ trợ cả có dấu/không dấu & đảo ngược G7 -> ĐB)
+                var lines = textWithoutDate.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
                 foreach (var line in lines)
                 {
-                    string l = line.ToLower();
-                    var numMatches = Regex.Matches(line, @"\b\d{2,5}\b");
+                    string l = line.ToLower().Trim();
+                    string lineBody = Regex.Replace(line, @"^\s*((?:giải|giai)\s*(?:đặc\s*biệt|dac\s*biet|nhất|nhat|nhì|nhi|ba|tư|tu|năm|nam|sáu|sau|bảy|bay|[1-7])|g\.?\s*(?:đb|db|[1-7])|đặc\s*biệt|dac\s*biet|gđb|gdb|đb|db)\s*[:\-\.]?\s*", "", RegexOptions.IgnoreCase);
+                    var numMatches = Regex.Matches(lineBody, @"\b\d{1,5}\b");
                     var lineNums = new List<string>();
                     foreach (Match nm in numMatches)
                     {
-                        if (nm.Value != "2025" && nm.Value != "2026") lineNums.Add(nm.Value);
+                        if (nm.Value.Length >= 2 || Regex.IsMatch(l, @"(g\.?\s*7|(?:giải|giai)\s*(bảy|bay|7))"))
+                        {
+                            lineNums.Add(nm.Value);
+                        }
                     }
 
-                    if ((l.Contains("đặc biệt") || l.Contains("đb") || l.Contains("g.đb")) && lineNums.Count > 0 && string.IsNullOrEmpty(gdb))
+                    if ((Regex.IsMatch(l, @"(đặc\s*biệt|dac\s*biet|\bg\.?\s*đb\b|\bg\.?\s*db\b|\bgđb\b|\bgdb\b|\bđb\b|\bdb\b)")) && lineNums.Count > 0 && string.IsNullOrEmpty(gdb))
                     {
                         gdb = lineNums[0].PadLeft(5, '0');
                     }
-                    else if ((l.Contains("nhất") || l.Contains("g1") || l.Contains("g.1")) && lineNums.Count > 0 && string.IsNullOrEmpty(g1))
+                    else if ((Regex.IsMatch(l, @"((?:giải|giai)\s*(nhất|nhat|1)|\bg\.?1\b)")) && lineNums.Count > 0 && string.IsNullOrEmpty(g1))
                     {
                         g1 = lineNums[0].PadLeft(5, '0');
                     }
-                    else if ((l.Contains("nhì") || l.Contains("g2") || l.Contains("g.2")) && lineNums.Count > 0 && g2.Count < 2)
+                    else if ((Regex.IsMatch(l, @"((?:giải|giai)\s*(nhì|nhi|2)|\bg\.?2\b)")) && lineNums.Count > 0 && g2.Count < 2)
                     {
                         foreach (var nStr in lineNums) if (g2.Count < 2) g2.Add(nStr.PadLeft(5, '0'));
                     }
-                    else if ((l.Contains("ba") || l.Contains("g3") || l.Contains("g.3")) && lineNums.Count > 0 && g3.Count < 6)
+                    else if ((Regex.IsMatch(l, @"((?:giải|giai)\s*(ba|3)|\bg\.?3\b)")) && lineNums.Count > 0 && g3.Count < 6)
                     {
                         foreach (var nStr in lineNums) if (g3.Count < 6) g3.Add(nStr.PadLeft(5, '0'));
                     }
-                    else if ((l.Contains("tư") || l.Contains("g4") || l.Contains("g.4")) && lineNums.Count > 0 && g4.Count < 4)
+                    else if ((Regex.IsMatch(l, @"((?:giải|giai)\s*(tư|tu|4)|\bg\.?4\b)")) && lineNums.Count > 0 && g4.Count < 4)
                     {
                         foreach (var nStr in lineNums) if (g4.Count < 4) g4.Add(nStr.PadLeft(4, '0'));
                     }
-                    else if ((l.Contains("năm") || l.Contains("g5") || l.Contains("g.5")) && lineNums.Count > 0 && g5.Count < 6)
+                    else if ((Regex.IsMatch(l, @"((?:giải|giai)\s*(năm|nam|5)|\bg\.?5\b)")) && lineNums.Count > 0 && g5.Count < 6)
                     {
                         foreach (var nStr in lineNums) if (g5.Count < 6) g5.Add(nStr.PadLeft(4, '0'));
                     }
-                    else if ((l.Contains("sáu") || l.Contains("g6") || l.Contains("g.6")) && lineNums.Count > 0 && g6.Count < 3)
+                    else if ((Regex.IsMatch(l, @"((?:giải|giai)\s*(sáu|sau|6)|\bg\.?6\b)")) && lineNums.Count > 0 && g6.Count < 3)
                     {
                         foreach (var nStr in lineNums) if (g6.Count < 3) g6.Add(nStr.PadLeft(3, '0'));
                     }
-                    else if ((l.Contains("bảy") || l.Contains("g7") || l.Contains("g.7")) && lineNums.Count > 0 && g7.Count < 4)
+                    else if ((Regex.IsMatch(l, @"((?:giải|giai)\s*(bảy|bay|7)|\bg\.?7\b)")) && lineNums.Count > 0 && g7.Count < 4)
                     {
                         foreach (var nStr in lineNums) if (g7.Count < 4) g7.Add(nStr.PadLeft(2, '0'));
                     }
+                }
+
+                // Phương án 3 (dự phòng): Chỉ dùng khi KHÔNG có bất kỳ nhãn nào nhưng có đúng 27 số 2-5 chữ số
+                int labelCount = (!string.IsNullOrEmpty(gdb) ? 1 : 0) + (!string.IsNullOrEmpty(g1) ? 1 : 0) + g2.Count + g3.Count + g4.Count + g5.Count + g6.Count + g7.Count;
+                if (labelCount == 0 && allTokens.Count == 27)
+                {
+                    g2.Clear(); g3.Clear(); g4.Clear(); g5.Clear(); g6.Clear(); g7.Clear();
+                    gdb = allTokens[0].PadLeft(5, '0');
+                    g1 = allTokens[1].PadLeft(5, '0');
+                    g2.Add(allTokens[2].PadLeft(5, '0'));
+                    g2.Add(allTokens[3].PadLeft(5, '0'));
+                    for (int i = 4; i < 10; i++) g3.Add(allTokens[i].PadLeft(5, '0'));
+                    for (int i = 10; i < 14; i++) g4.Add(allTokens[i].PadLeft(4, '0'));
+                    for (int i = 14; i < 20; i++) g5.Add(allTokens[i].PadLeft(4, '0'));
+                    for (int i = 20; i < 23; i++) g6.Add(allTokens[i].PadLeft(3, '0'));
+                    for (int i = 23; i < 27; i++) g7.Add(allTokens[i].PadLeft(2, '0'));
                 }
             }
 
@@ -1132,9 +1199,15 @@ namespace TidsTheory
             foreach (var p in g6) addLo(p);
             foreach (var p in g7) addLo(p);
 
+            bool allPrizesValid = gdb.Length == 5 && g1.Length == 5 &&
+                g2.Count == 2 && g3.Count == 6 && g4.Count == 4 &&
+                g5.Count == 6 && g6.Count == 3 && g7.Count == 4 &&
+                loList.Count == 27 && de >= 0;
+
             var sb = new StringBuilder();
             sb.Append("{");
-            sb.AppendFormat("\"valid\": {0},", (loList.Count == 27 && de >= 0).ToString().ToLower());
+            sb.AppendFormat("\"valid\": {0},", allPrizesValid.ToString().ToLower());
+            sb.AppendFormat("\"dateDetected\": {0},", dateDetected.ToString().ToLower());
             sb.AppendFormat("\"date\": \"{0}\",", dateStr);
             sb.AppendFormat("\"dayOfWeek\": \"{0}\",", EscapeJson(dayOfWeek));
             sb.AppendFormat("\"gdb\": \"{0}\",", gdb);
@@ -1158,22 +1231,59 @@ namespace TidsTheory
 
         public static string SaveDailyLotteryRecord(string jsonPayload)
         {
-            // Trích xuất các trường từ payload
-            string dateStr = ExtractJsonString(jsonPayload, "date");
-            string dayOfWeek = ExtractJsonString(jsonPayload, "dayOfWeek");
-            string gdb = ExtractJsonString(jsonPayload, "gdb").PadLeft(5, '0');
-            string g1 = ExtractJsonString(jsonPayload, "g1").PadLeft(5, '0');
+            // Trích xuất và chuẩn hóa các trường từ payload
+            string dateStr = ExtractJsonString(jsonPayload, "date").Trim();
+            string dayOfWeek = ExtractJsonString(jsonPayload, "dayOfWeek").Trim();
+            string gdbRaw = ExtractJsonString(jsonPayload, "gdb").Trim();
+            string g1Raw = ExtractJsonString(jsonPayload, "g1").Trim();
 
-            var g2 = ExtractJsonArray(jsonPayload, "g2");
-            var g3 = ExtractJsonArray(jsonPayload, "g3");
-            var g4 = ExtractJsonArray(jsonPayload, "g4");
-            var g5 = ExtractJsonArray(jsonPayload, "g5");
-            var g6 = ExtractJsonArray(jsonPayload, "g6");
-            var g7 = ExtractJsonArray(jsonPayload, "g7");
+            var g2Raw = ExtractJsonArray(jsonPayload, "g2");
+            var g3Raw = ExtractJsonArray(jsonPayload, "g3");
+            var g4Raw = ExtractJsonArray(jsonPayload, "g4");
+            var g5Raw = ExtractJsonArray(jsonPayload, "g5");
+            var g6Raw = ExtractJsonArray(jsonPayload, "g6");
+            var g7Raw = ExtractJsonArray(jsonPayload, "g7");
 
-            if (string.IsNullOrEmpty(dateStr) || string.IsNullOrEmpty(gdb) || gdb.Length < 5)
+            DateTime parsedDate;
+            if (!DateTime.TryParseExact(dateStr, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out parsedDate))
             {
-                return "{\"success\": false, \"message\": \"Dữ liệu không hợp lệ. Vui lòng kiểm tra lại GĐB và Ngày.\"}";
+                return "{\"success\": false, \"message\": \"Ngày quay không hợp lệ (định dạng yêu cầu YYYY-MM-DD).\"}";
+            }
+            if (string.IsNullOrEmpty(dayOfWeek))
+            {
+                dayOfWeek = GetVietnameseDayOfWeek(parsedDate);
+            }
+
+            if (!Regex.IsMatch(gdbRaw, @"^\d{1,5}$") || !Regex.IsMatch(g1Raw, @"^\d{1,5}$"))
+            {
+                return "{\"success\": false, \"message\": \"Dữ liệu Giải ĐB hoặc Giải Nhất không hợp lệ.\"}";
+            }
+            string gdb = gdbRaw.PadLeft(5, '0');
+            string g1 = g1Raw.PadLeft(5, '0');
+
+            Func<List<string>, int, int, List<string>> normalizeGroup = delegate(List<string> src, int expectedCount, int expectedDigits)
+            {
+                if (src == null || src.Count != expectedCount) return null;
+                var list = new List<string>(expectedCount);
+                foreach (var item in src)
+                {
+                    string s = (item ?? "").Trim();
+                    if (!Regex.IsMatch(s, @"^\d+$") || s.Length > expectedDigits) return null;
+                    list.Add(s.PadLeft(expectedDigits, '0'));
+                }
+                return list;
+            };
+
+            var g2 = normalizeGroup(g2Raw, 2, 5);
+            var g3 = normalizeGroup(g3Raw, 6, 5);
+            var g4 = normalizeGroup(g4Raw, 4, 4);
+            var g5 = normalizeGroup(g5Raw, 6, 4);
+            var g6 = normalizeGroup(g6Raw, 3, 3);
+            var g7 = normalizeGroup(g7Raw, 4, 2);
+
+            if (g2 == null || g3 == null || g4 == null || g5 == null || g6 == null || g7 == null)
+            {
+                return "{\"success\": false, \"message\": \"Cơ cấu 27 giải không chuẩn XSMB (yêu cầu ĐB/G1/G2(2)/G3(6) 5 số, G4(4)/G5(6) 4 số, G6(3) 3 số, G7(4) 2 số).\"}";
             }
 
             int de = int.Parse(gdb.Substring(gdb.Length - 2));
@@ -1219,17 +1329,57 @@ namespace TidsTheory
                     return string.Format("{{\"success\": false, \"message\": \"Kết quả kỳ ngày {0} đã tồn tại trong CSDL!\"}}", dateStr);
                 }
 
-                int newId = records.Count > 0 ? records[records.Count - 1].Id + 1 : 1;
+                int newId = records.Count > 0 ? records.Max(r => r.Id) + 1 : 1;
 
                 string csvLine = string.Format("{0},{1},\"{2}\",{3},{4},\"{5}\",\"{6}\",\"{7}\",\"{8}\",\"{9}\",\"{10}\",{11},{12},{13},{14},{15},\"{16}\",\"{17}\",\"{18}\"",
                     newId, dateStr, dayOfWeek, gdb, g1,
                     string.Join(",", g2), string.Join(",", g3), string.Join(",", g4), string.Join(",", g5), string.Join(",", g6), string.Join(",", g7),
                     de, dau, duoi, tong, uniqueLo.Count, sortedUniqueLoStr, all27LoStr, combinedDigits);
 
-                File.AppendAllText(csvFilePath, "\r\n" + csvLine, Encoding.UTF8);
+                bool isChronologicalAppend = records.Count == 0 || string.CompareOrdinal(dateStr, records[records.Count - 1].Date) > 0;
+                if (isChronologicalAppend)
+                {
+                    bool endsWithNewline = false;
+                    if (File.Exists(csvFilePath))
+                    {
+                        using (var fs = new FileStream(csvFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                        {
+                            if (fs.Length > 0)
+                            {
+                                fs.Seek(-1, SeekOrigin.End);
+                                int lastByte = fs.ReadByte();
+                                endsWithNewline = (lastByte == '\n' || lastByte == '\r');
+                            }
+                            else
+                            {
+                                endsWithNewline = true;
+                            }
+                        }
+                    }
+                    File.AppendAllText(csvFilePath, (endsWithNewline ? "" : "\r\n") + csvLine, Encoding.UTF8);
+                }
+                else
+                {
+                    // Chèn đúng vị trí theo trình tự ngày nếu người dùng nhập bù kỳ cũ
+                    var allLines = File.ReadAllLines(csvFilePath, Encoding.UTF8).Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+                    int insertIdx = allLines.Count;
+                    for (int idx = 1; idx < allLines.Count; idx++)
+                    {
+                        string[] cols = allLines[idx].Split(',');
+                        if (cols.Length > 1 && string.CompareOrdinal(cols[1].Trim(), dateStr) > 0)
+                        {
+                            insertIdx = idx;
+                            break;
+                        }
+                    }
+                    allLines.Insert(insertIdx, csvLine);
+                    File.WriteAllLines(csvFilePath, allLines.ToArray(), Encoding.UTF8);
+                }
 
-                // Tải lại toàn bộ dữ liệu vào bộ nhớ
+                // Tải lại toàn bộ dữ liệu vào bộ nhớ & vô hiệu hóa cache chuỗi âm
                 records = Program.LoadData(csvFilePath);
+                cachedStreakCount = -1;
+                cachedStreakDate = "";
 
                 // Tự động đồng bộ lên GitHub (nếu có cấu hình GITHUB_TOKEN & GITHUB_REPO)
                 PushToGitHubAsync();
@@ -1272,6 +1422,8 @@ namespace TidsTheory
                             lock (dataLock)
                             {
                                 records = Program.LoadData(csvFilePath);
+                                cachedStreakCount = -1;
+                                cachedStreakDate = "";
                             }
                             Console.WriteLine(string.Format(">> [GITHUB SYNC] Tải thành công CSDL mới từ GitHub ({0} bản ghi).", records.Count));
                         }
